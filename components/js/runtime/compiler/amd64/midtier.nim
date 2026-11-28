@@ -146,6 +146,7 @@ proc compileLowered(cgen: MidtierJIT, pipeline: pipeline.Pipeline): Option[JITSe
       alignStack 8:
         cgen.s.mov(regRdi, cast[int64](cgen.vm))
         cgen.s.mov(regRdx, int64(dest))
+        cgen.s.call(cgen.callbacks.addAtom)
     of InstKind.Add:
       let
         source = inst.args[0].vreg

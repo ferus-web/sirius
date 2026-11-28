@@ -378,9 +378,9 @@ proc generateStdIr*(runtime: Runtime) =
       ret newJSString(runtime, str[k ..< k + 1])
     ,
   )
-  
+
   # TODO: Complete this implementation
-  #{ runtime.definePrototypeFn(
+  #[ runtime.definePrototypeFn(
     JSString,
     "split",
     proc(value: JSValue) =
