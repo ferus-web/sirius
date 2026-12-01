@@ -2,6 +2,21 @@ import std/[monotimes, deques, tables, unicode]
 import pkg/[chroma, pixie, vmath]
 import components/layout/[output_manager, types], components/os/fonts
 
+type Backend* {.pure, size: sizeof(uint8).} = enum
+  GLES
+
+const ChosenBackend* =
+  when defined(linux):
+    Backend.GLES
+  else:
+    {.error: "Implement a backend for components::gfx for your platform".}
+    # TODO: CPU rendering backend via pixie? :3
+    default(Backend)
+
+when ChosenBackend == Backend.GLES:
+  import pkg/surfer/backend/wayland/bindings/[gles2]
+  import components/impure/egl
+
 type
   Operation* {.pure, size: sizeof(uint8).} = enum
     TextRun
@@ -23,6 +38,14 @@ type
       discard
 
   RenderingContext* = ref object
+    #!fmt: off
+    # Begin backend-specific data
+    when ChosenBackend == Backend.GLES:
+      display*: egl.EGLDisplay
+      egl*: egl.EGLContext
+
+    # End backend-specific data
+    #!fmt: on
     renderSize*: vmath.Vec2
     tree*: LayoutNode
 

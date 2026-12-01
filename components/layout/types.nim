@@ -2,7 +2,7 @@
 ## 
 ## Copyright (C) 2026 Trayambak Rai (xtrayambak@disroot.org)
 import std/[hashes, options, strutils, strformat]
-import pkg/[chroma, pixie, shakar, vmath]
+import pkg/[chroma, pixie, shakar, vmath, harfbuzzy]
 import
   components/dom/dom, components/style/types, components/os/fonts, components/css/types
 
@@ -31,7 +31,7 @@ type
     display*: DisplayMode ## `display` attribute taken from computed style
     margins*: LayoutMargins
     padding*: LayoutPadding
-    fontFamily*: fonts.Font
+    fontFamily*: harfbuzzy.Typeface
     cursor*: Option[Cursor]
     fontSize*: Option[CSSValue]
     color*, backgroundColor*: chroma.ColorRGBA
@@ -86,7 +86,7 @@ proc dump*(node: LayoutNode, level: uint = 0): string =
     &"{indent} * display: {node.display}\n" &
     &"{indent} * margins: {node.margins}\n" &
     &"{indent} * padding: {node.padding}\n" &
-    &"{indent} * font-family: {node.fontFamily.name}\n" &
+    # &"{indent} * font-family: {node.fontFamily.name}\n" &
     &"{indent} * cursor: {node.cursor}\n" &
     &"{indent} * font-size: {node.fontSize}\n" &
     &"{indent} * color: {node.color}\n" &

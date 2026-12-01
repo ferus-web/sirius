@@ -3,28 +3,18 @@
 ## Copyright (C) 2026 Trayambak Rai (xtrayambak@disroot.org)
 import std/options
 import components/os/fonts as osfonts, components/css/types
-import pkg/[chronicles, vmath]
+import pkg/[chronicles, vmath, harfbuzzy]
 
 logScope:
   topics = "gfx/font_loader"
 
 proc getLoaderImplementation*(): LoaderImplementation =
   LoaderImplementation(
-    loadFont: proc(name: string, path: string): Option[osfonts.Font] =
+    loadFont: proc(name: string, path: string): Option[harfbuzzy.Typeface] =
       debug "Parse and load font", name = name, path = path
-      try:
-        #[ some(
-          osfonts.Font(
-            name: name,
-            impl: cast[int64](loadTypeface(name, readFile(path), TypeFaceKinds.TTF)),
-          )
-        ) # TODO: .otf files ]#
-        return
-      except: # TODO: Find the exception for this...
-        error "Failed to load font!", name = name, path = path
-        none(osfonts.Font),
+      some(typefaceFromFile(path)),
     measureTextBounds: proc(
-        font: osfonts.Font,
+        font: harfbuzzy.Typeface,
         availableSize: Vec2,
         fontSize: float32,
         alignment: TextAlignment,

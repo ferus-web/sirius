@@ -3,24 +3,19 @@
 ## Copyright (C) 2026 Trayambak Rai (xtrayambak@disroot.org)
 import std/[options, tables]
 import components/impure/fontconfig, components/css/types
-import pkg/[bumpy, chronicles, shakar, vmath]
+import pkg/[bumpy, chronicles, shakar, vmath, harfbuzzy]
 
 logScope:
   topics = "os/fonts"
 
 type
-  Font* = object
-    name*: string
-    impl*: int64
-      ## Implementation-specific tracking, just so we don't directly depend on any backend here.
-
   GlyphArrangement* = object
     bounding*: bumpy.Rect
 
   LoaderImplementation* = object ## Font-loading implementation vtable
-    loadFont*: proc(name, path: string): Option[Font]
+    loadFont*: proc(name, path: string): Option[harfbuzzy.Typeface]
     measureTextBounds*: proc(
-      font: Font,
+      typeface: harfbuzzy.Typeface,
       availableSize: Vec2,
       fontSize: float32,
       alignment: TextAlignment,
@@ -33,7 +28,7 @@ type
 
     loader*: LoaderImplementation
 
-    fontCache: Table[string, Font]
+    fontCache: Table[string, harfbuzzy.Typeface]
     familyCache: Table[string, string]
 
   FontProvider* = ref FontProviderObj
@@ -49,7 +44,7 @@ proc `=destroy`*(provider: var FontProviderObj) =
   else:
     debug "Ignore ~FontProvider(); context is already invalid or cleaned up"
 
-proc getFontByName*(provider: FontProvider, name: string): Option[Font] =
+proc getFontByName*(provider: FontProvider, name: string): Option[harfbuzzy.Typeface] =
   assert(
     provider.fcConfig != nil,
     "FontProvider doesn't have a proper fontconfig context attached to it! (Was it initialized correctly?)",
@@ -93,7 +88,9 @@ proc getFontByName*(provider: FontProvider, name: string): Option[Font] =
   debug "Couldn't find font match by name"
   FcPatternDestroy(pattern)
 
-proc getFontByFamily*(provider: FontProvider, family: string): Option[Font] =
+proc getFontByFamily*(
+    provider: FontProvider, family: string
+): Option[harfbuzzy.Typeface] =
   assert(
     provider.fcConfig != nil,
     "FontProvider doesn't have a proper fontconfig context attached to it! (Was it initialized correctly?)",

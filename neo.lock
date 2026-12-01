@@ -43,6 +43,12 @@
       "url": "https://github.com/status-im/nim-json-serialization",
       "checksum": "7db852246df3441143132612d77c75f3daaa0e4a29c9914d3f29034673e93885"
     },
+    "gh:nim-windowing/linux_input": {
+      "version": "0.1.0",
+      "commit": "1e5f5b68af67e18da08351262b3803fcd485b6ff",
+      "url": "gh:nim-windowing/linux_input",
+      "checksum": "e9a24a6c64773620c53ece4f844c4af93235d61ef250b7b6fcadd40d221c37d2"
+    },
     "url": {
       "version": "0.1.9",
       "commit": "8fa2d218cbfb11de41e85d9a47081a1b7a14758a",
@@ -85,6 +91,12 @@
       "url": "https://github.com/treeform/flatty",
       "checksum": "7c19fafe94ec272a273d373a2ec9849c0ecb97f9bd906ba388e5c0a0e5845ad5"
     },
+    "gh:planetis-m/vulkan": {
+      "version": "1.4.344",
+      "commit": "07669e9c954d2e18e478015504b7b5b1bb32a0ae",
+      "url": "gh:planetis-m/vulkan",
+      "checksum": "d3f0f57cffadec70a012d25447e33ce8a973c77edb6def28103c8009f261b95b"
+    },
     "unicodedb": {
       "version": "0.13.2",
       "commit": "66f2458710dc641dd4640368f9483c8a0ec70561",
@@ -115,11 +127,11 @@
       "url": "https://github.com/pigmej/fuzzy",
       "checksum": "2cde6050fa2e47ae8cb3a3b8c424d976299732e7b7571f86646457703d97879d"
     },
-    "regex": {
-      "version": "0.27.0",
-      "commit": "b078cd018ffa91bb46acff7751882a156601d47e",
-      "url": "https://github.com/nitely/nim-regex",
-      "checksum": "7f905f690a89c47f69c0380d389c67c95fb13074699b8e43c97a1d430ddea924"
+    "surfer": {
+      "version": "0.2.6",
+      "commit": "b2101707cb03fc4ced60f10848f56eea44111014",
+      "url": "https://github.com/nim-windowing/surfer",
+      "checksum": "1e3044362d941cae0008505a5d769524b376ff5fdd3eb33b7a22adfc2bf9dff6"
     },
     "supersnappy": {
       "version": "2.1.4",
@@ -127,11 +139,11 @@
       "url": "https://github.com/guzba/supersnappy",
       "checksum": "6519f588a0e259cf426f286a5678f5aeba6962dad83ed38e36be4a52e0700691"
     },
-    "cligen": {
-      "version": "1.11.0",
-      "commit": "9f1f53516fa7f42d4d32869e6afe72fd6e7c4ba6",
-      "url": "https://github.com/c-blake/cligen.git",
-      "checksum": "cdef99324b8189d50fa9f46d8f6358faa5058e1c4499c725637e46e2ee673d44"
+    "harfbuzzy": {
+      "version": "0.2.2",
+      "commit": "295f8bc48963056716a2de1537b30ce4907f3082",
+      "url": "https://github.com/elcritch/harfbuzzy",
+      "checksum": "082740e01201f62f53f6d8ae6d5f9ea5ca55330aa0c7052ea3aaaf85593544b4"
     },
     "sdfy": {
       "version": "0.8.1",
@@ -139,11 +151,17 @@
       "url": "https://github.com/elcritch/sdfy",
       "checksum": "6a4c15480b1f14fa975a6e90a55c9bc629d47734894b03dc10f05d178fbfd55e"
     },
-    "stew": {
-      "version": "0.6.4",
-      "commit": "5e9c0503e15c42c118f84dc167cb6bedffe8abc7",
-      "url": "https://github.com/status-im/nim-stew",
-      "checksum": "e6bd257b09d52924270abbaa9e0974fddd8e4f0dddd268f2a856f5f3b9c3b0cd"
+    "regex": {
+      "version": "0.27.0",
+      "commit": "b078cd018ffa91bb46acff7751882a156601d47e",
+      "url": "https://github.com/nitely/nim-regex",
+      "checksum": "7f905f690a89c47f69c0380d389c67c95fb13074699b8e43c97a1d430ddea924"
+    },
+    "cligen": {
+      "version": "1.11.0",
+      "commit": "9f1f53516fa7f42d4d32869e6afe72fd6e7c4ba6",
+      "url": "https://github.com/c-blake/cligen.git",
+      "checksum": "cdef99324b8189d50fa9f46d8f6358faa5058e1c4499c725637e46e2ee673d44"
     },
     "npeg": {
       "version": "1.3.0",
@@ -151,11 +169,29 @@
       "url": "https://github.com/zevv/npeg",
       "checksum": "d77646c3abdd8df73f62b676049e0b4bb706b88d44e7d834f36eb982ff99f86f"
     },
+    "xkb": {
+      "version": "1.4.1",
+      "commit": "4c0f36b4632e185201d7f24819a4b0d138563221",
+      "url": "https://github.com/j-james/nim-xkbcommon",
+      "checksum": "6a3ea94af15560ff056215e4e9569f01c8ed6eca4cafc1e40b2760a2b8c1377b"
+    },
     "curly": {
       "version": "1.1.1",
       "commit": "a0f42baacbc48f4e5924b18854c0df9dcc251466",
       "url": "https://github.com/guzba/curly",
       "checksum": "1b1d1ce01a3df9baa538e947014cb3aaac4bc10c15778f4ff2c1f711fc3e48a6"
+    },
+    "nayland": {
+      "version": "0.3.3",
+      "commit": "842f75db057bea768d471e82bce2f6b79dda7aa4",
+      "url": "https://github.com/nim-windowing/nayland",
+      "checksum": "5862a3c17399a476530bb36741b38d2081cc4ef9122973b46f614d4e5208d09a"
+    },
+    "stew": {
+      "version": "0.6.4",
+      "commit": "5e9c0503e15c42c118f84dc167cb6bedffe8abc7",
+      "url": "https://github.com/status-im/nim-stew",
+      "checksum": "e6bd257b09d52924270abbaa9e0974fddd8e4f0dddd268f2a856f5f3b9c3b0cd"
     },
     "bumpy": {
       "version": "1.1.3",
@@ -192,6 +228,12 @@
       "commit": "13cf1cab8157f4aebd6f1313c8203d0576e42539",
       "url": "gh:xTrayambak/overdrive",
       "checksum": "83eec5d8addec46c1f1060b47d6b30d74f89be6cfc0b57f1c18f76b7bf06c9d0"
+    },
+    "https://github.com/nimbase/harfbuzz-nim": {
+      "version": "0.3.0",
+      "commit": "2781852907457030d71fb700084c1d10770a9593",
+      "url": "https://github.com/nimbase/harfbuzz-nim",
+      "checksum": "0dae1f066fd774934d544c126ce9d27ee4f93c45f01f20055c23f615d1fb34a0"
     },
     "libcurl": {
       "version": "1.0.0",
