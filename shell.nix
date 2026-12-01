@@ -30,13 +30,6 @@ mkShell {
     harfbuzz
     fribidi
 
-    # TODO: Fix figdraw's hard dependency on these
-    libX11
-    libxcb
-    libxcursor
-    libxkbcommon
-    libxrender
-
     # browser shell
     gtk4
     libadwaita

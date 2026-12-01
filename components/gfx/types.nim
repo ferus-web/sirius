@@ -1,24 +1,42 @@
-import std/[monotimes, deques, tables]
-import pkg/[pixie, vmath], components/third_party/figdraw/figdraw/[figrender, fignodes]
+import std/[monotimes, deques, tables, unicode]
+import pkg/[chroma, pixie, vmath]
 import components/layout/[output_manager, types], components/os/fonts
 
-type RenderingContext* = ref object
-  fig*: figrender.FigRenderer[int32]
-  renderSize*: vmath.Vec2
-  tree*: LayoutNode
+type
+  Operation* {.pure, size: sizeof(uint8).} = enum
+    TextRun
 
-  displayList*: fignodes.Renders
-  rootNode*, transformNode*: FigIdx
+  Command* = object
+    # I know this seems like BS, but bear with me.
+    # I'm just trying to minimize wastage here.
+    v0*, v1*: vmath.Vec2
+    c0*: chroma.ColorRGBA
 
-  outputManager*: OutputManager
-  fontProvider*: FontProvider
+    su0*, su1*, su2*: uint32
 
-  viewerPosition*: vmath.Vec2
-  scrollVelocity*: float32
+    case op*: Operation
+    of Operation.TextRun:
+      # v0 - run position
+      # su0 - start index in rune pool
+      # su1 - number of runes to read
+      # su2 - font index
+      discard
 
-  lastRender*: monotimes.MonoTime
+  RenderingContext* = ref object
+    renderSize*: vmath.Vec2
+    tree*: LayoutNode
 
-  imageCache*: TableRef[string, pixie.Image]
-  imageReuploadQueue*: Deque[string]
+    cmd*: seq[Command]
 
-  paintDebugBounds*: bool
+    outputManager*: OutputManager
+    fontProvider*: FontProvider
+
+    viewerPosition*: vmath.Vec2
+    scrollVelocity*: float32
+
+    lastRender*: monotimes.MonoTime
+
+    imageCache*: TableRef[string, pixie.Image]
+    imageReuploadQueue*: Deque[string]
+
+    paintDebugBounds*: bool

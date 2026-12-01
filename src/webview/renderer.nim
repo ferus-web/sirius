@@ -5,9 +5,7 @@ import
   std/
     [algorithm, monotimes, options, streams, strformat, strutils, sequtils, tables, os]
 import ./[branding, cookie_jar, hit_testing, flags, types]
-import
-  pkg/[chronicles, chroma, pixie, results, shakar, url, vmath],
-  components/third_party/figdraw/figdraw/vulkan/vulkan_context
+import pkg/[chronicles, chroma, pixie, results, shakar, url, vmath]
 import
   components/aux/[pretty, stream_utils],
   components/gfx/[core, init, painter, font_loader],
@@ -975,7 +973,7 @@ proc handleIPCMessage(view: WebRenderer) =
       view.reflow()
       view.dom.state = NodeState.None
 
-    let dmabufFd = VulkanContext(view.renderCtx.fig.ctx).exportBufferFd()
+    let dmabufFd = -1'i32 # VulkanContext(view.renderCtx.fig.ctx).exportBufferFd()
 
     view.client.encoder.encode(MasterOp.FrameDrawn)
     discard view.client.send()
@@ -1001,7 +999,8 @@ proc handleIPCMessage(view: WebRenderer) =
 
     view.client.encoder.encode(MasterOp.TargetResized)
     view.client.encoder.push(dims)
-    view.client.encoder.push(VulkanContext(view.renderCtx.fig.ctx).exportBufferStride())
+    view.client.encoder.push(0)
+      # VulkanContext(view.renderCtx.fig.ctx).exportBufferStride())
     assert *view.client.send()
 
     if view.lastDmabufFd >= 0'i32:
@@ -1032,7 +1031,7 @@ proc handleIPCMessage(view: WebRenderer) =
   of RenderOp.SendGraphicsFD:
     view.client.encoder.encode(MasterOp.UseGraphicsFD)
     view.client.encoder.push(
-      FileDescriptor(VulkanContext(view.renderCtx.fig.ctx).exportBufferFd())
+      FileDescriptor(-1) # VulkanContext(view.renderCtx.fig.ctx).exportBufferFd())
     )
     assert *view.client.send()
   of RenderOp.ClipboardWriteAck:
@@ -1100,7 +1099,7 @@ proc loop*(view: WebRenderer): int =
             break
 
   info "Exiting main loop"
-  VulkanContext(view.renderCtx.fig.ctx).releaseBackendResources()
+  # VulkanContext(view.renderCtx.fig.ctx).releaseBackendResources()
 
   print view.dom.cookies
   if *view.target.hostname:

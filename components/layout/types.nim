@@ -4,11 +4,7 @@
 import std/[hashes, options, strutils, strformat]
 import pkg/[chroma, pixie, shakar, vmath]
 import
-  components/dom/dom,
-  components/style/types,
-  components/os/fonts,
-  components/css/types,
-  components/third_party/figdraw/figdraw/common/fonttypes
+  components/dom/dom, components/style/types, components/os/fonts, components/css/types
 
 type
   DisplayMode* {.pure, size: sizeof(uint8).} = enum
@@ -51,7 +47,7 @@ type
     content*: string ## Any text content
     imageContent*: Hash
     imageBuffer*: pixie.Image
-    arrangement*: fonttypes.GlyphArrangement
+    arrangement*: GlyphArrangement
 
     relativePos*, absolutePos*: vmath.Vec2
     dimensions*: vmath.Vec2

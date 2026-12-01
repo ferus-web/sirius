@@ -2,11 +2,8 @@
 ##
 ## Copyright (C) 2026 Trayambak Rai (xtrayambak@disroot.org)
 import std/[options, tables]
-import
-  components/impure/fontconfig,
-  components/css/types,
-  components/third_party/figdraw/figdraw/common/fonttypes
-import pkg/[chronicles, shakar, vmath]
+import components/impure/fontconfig, components/css/types
+import pkg/[bumpy, chronicles, shakar, vmath]
 
 logScope:
   topics = "os/fonts"
@@ -16,6 +13,9 @@ type
     name*: string
     impl*: int64
       ## Implementation-specific tracking, just so we don't directly depend on any backend here.
+
+  GlyphArrangement* = object
+    bounding*: bumpy.Rect
 
   LoaderImplementation* = object ## Font-loading implementation vtable
     loadFont*: proc(name, path: string): Option[Font]

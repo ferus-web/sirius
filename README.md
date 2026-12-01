@@ -21,7 +21,7 @@ In order to set up a development environment for hacking on Sirius, check the [c
 - [X] Initial user agent
 - [ ] Inline styles
 - [X] Network content fetching
-- [X] Vulkan (OpenGL/Metal eventually?) based renderers using FigDraw
+- [X] GPU accelerated rendering
 - [X] HarfBuzz for text shaping
 - [X] JavaScript execution, *very* early DOM bindings
 - [ ] Content caching

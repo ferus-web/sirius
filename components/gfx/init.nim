@@ -1,7 +1,4 @@
-import
-  pkg/[chronicles, vmath],
-  components/third_party/figdraw/figdraw/[commons, fignodes, figrender],
-  components/third_party/figdraw/figdraw/common/fonttypes
+import pkg/[chronicles, vmath]
 import components/gfx/types
 
 logScope:
@@ -10,7 +7,8 @@ logScope:
 proc newRenderingContext*(renderSize: vmath.Vec2): RenderingContext =
   debug "Creating new rendering context"
   let ctx = RenderingContext(
-    fig: newFigRenderer(atlasSize = 2048, backendState = 0'i32), renderSize: renderSize
+    #[ fig: newFigRenderer(atlasSize = 2048, backendState = 0'i32), ]#
+    renderSize: renderSize
   )
 
   # drawTree(ctx)

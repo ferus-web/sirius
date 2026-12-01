@@ -2,12 +2,7 @@
 ##
 ## Copyright (C) 2026 Trayambak Rai (xtrayambak@disroot.org)
 import std/[hashes, deques, importutils, monotimes, tables, times, options]
-import
-  pkg/[pixie, shakar, vmath],
-  components/third_party/figdraw/figdraw/[commons, fignodes, figrender],
-  components/third_party/figdraw/figdraw/common/fonttypes,
-  components/third_party/figdraw/figdraw/utils/drawutils,
-  components/third_party/figdraw/figdraw/vulkan/vulkan_context
+import pkg/[bumpy, pixie, shakar, vmath]
 import
   components/css/types,
   components/gfx/types,
@@ -16,27 +11,27 @@ import
   components/os/fonts,
   components/html/form/types
 
-privateAccess(VulkanContext)
-
 proc textLayout(
     box: Rect,
-    spans: openArray[(FontStyle, string)],
-    hAlign = Left,
-    vAlign = Top,
+    # spans: openArray[(FontStyle, string)],
+    # hAlign = Left,
+    # vAlign = Top,
     wrap = true,
 ): GlyphArrangement =
-  typeset(
+  #[ typeset(
     rect(0, 0, box.w, box.h),
     spans,
     hAlign = hAlign,
     vAlign = vAlign,
     minContent = false,
     wrap = wrap,
-  )
+  )]#
+  discard
 
 proc drawNodeBorder(
-    ctx: RenderingContext, node: LayoutNode, parentIdx: FigIdx, nodeScreenBox: Rect
-): Option[Fig] =
+    ctx: RenderingContext, node: LayoutNode, # parentIdx: FigIdx, nodeScreenBox: Rect
+) = # : Option[Fig] =
+  #[ 
   let
     borderColor =
       if *node.border.color:
@@ -84,15 +79,17 @@ proc drawNodeBorder(
     return some(containerFig)
   else:
     discard # warn "Unhandled border style", style = &node.border.style
+  ]#
+  discard
 
 proc drawInputElement(
     ctx: RenderingContext,
     node: LayoutNode,
-    currentIdx: FigIdx,
+    # currentIdx: FigIdx,
     nodeScreenBox: Rect,
     width, height: float32,
 ) =
-  let fSize = ctx.outputManager.computePixels(&node.fontSize)
+  #[ let fSize = ctx.outputManager.computePixels(&node.fontSize)
   let fStyle = FontStyle(
     font: FigFont(typefaceId: cast[TypefaceId](node.fontFamily.impl), size: fSize),
     color: fill(node.color),
@@ -161,10 +158,12 @@ proc drawInputElement(
       ),
     )
   else:
-    discard
+    discard ]#
+  discard
 
-proc buildFigNodes*(ctx: RenderingContext, node: LayoutNode, parentIdx: FigIdx) =
-  if node == nil or node.display == DisplayMode.None:
+proc buildFigNodes*(ctx: RenderingContext, node: LayoutNode) =
+  # , parentIdx: FigIdx) =
+  #[ if node == nil or node.display == DisplayMode.None:
     return
 
   let
@@ -299,28 +298,32 @@ proc buildFigNodes*(ctx: RenderingContext, node: LayoutNode, parentIdx: FigIdx) 
 
           i = j
   for childNode in node.children:
-    buildFigNodes(ctx, childNode, currentIdx)
+    buildFigNodes(ctx, childNode, currentIdx)]#
+  discard
 
 proc invalidate*(ctx: RenderingContext) =
   ## Force the display list to be rebuilt.
-  ctx.displayList = nil
+  #[ ctx.displayList = nil
   ctx.rootNode.reset()
   ctx.transformNode.reset()
 
   while ctx.imageReuploadQueue.len > 0:
     let name = ctx.imageReuploadQueue.popFirst()
-    loadImage(imgId(name), ctx.imageCache[name])
+    loadImage(imgId(name), ctx.imageCache[name]) ]#
+  discard
 
 func reuploadImage*(ctx: RenderingContext, name: string) =
-  ctx.imageReuploadQueue.addLast(name)
+  # ctx.imageReuploadQueue.addLast(name)
+  discard
 
 proc presentDisplayList(ctx: RenderingContext) =
-  ctx.fig.renderFrame(
+  #[ ctx.fig.renderFrame(
     nodes = ctx.displayList, frameSize = vec2(ctx.renderSize), clearMain = true
-  )
+  )]#
+  discard
 
 proc buildDisplayList(ctx: RenderingContext) =
-  ctx.displayList = Renders()
+  #[ ctx.displayList = Renders()
   if ctx.tree == nil:
     # HACK: If the tree isn't present yet, just draw a white background.
     ctx.rootNode = ctx.displayList.addRoot(
@@ -359,11 +362,12 @@ proc buildDisplayList(ctx: RenderingContext) =
     Fig(kind: nkTransform, transform: TransformStyle(translation: vec2(0, 0))),
   )
 
-  buildFigNodes(ctx, ctx.tree, ctx.transformNode)
+  buildFigNodes(ctx, ctx.tree, ctx.transformNode) ]#
   # draw(ctx, ctx.tree)
+  discard
 
 proc drawTree*(ctx: RenderingContext) =
-  let lastAtlasSize = VulkanContext(ctx.fig.ctx).atlasSize
+  # let lastAtlasSize = VulkanContext(ctx.fig.ctx).atlasSize
   let currTime = getMonoTime()
 
   let delta = float32(inMilliseconds(currTime - ctx.lastRender)) / 100'f32
@@ -374,19 +378,19 @@ proc drawTree*(ctx: RenderingContext) =
 
   ctx.viewerPosition.y += -ctx.scrollVelocity
 
-  if ctx.displayList == nil:
-    buildDisplayList(ctx)
+  #if ctx.displayList == nil:
+  #  buildDisplayList(ctx)
 
-  ctx.displayList.layers[ZLevel(0)].nodes[cast[int16](ctx.transformNode)].transform.translation =
-    ctx.viewerPosition
+  #ctx.displayList.layers[ZLevel(0)].nodes[cast[int16](ctx.transformNode)].transform.translation =
+  #  ctx.viewerPosition
 
-  let vk = VulkanContext(ctx.fig.ctx)
+  #[ let vk = VulkanContext(ctx.fig.ctx)
   vk.beginFrame(frameSize = ctx.renderSize)
   presentDisplayList(ctx)
-  vk.endFrame()
+  vk.endFrame() ]#
 
-  if lastAtlasSize != vk.atlasSize:
+  #[ if lastAtlasSize != vk.atlasSize:
     for name, _ in ctx.imageCache:
-      ctx.reuploadImage(name)
+      ctx.reuploadImage(name) ]#
 
   ctx.lastRender = currTime
