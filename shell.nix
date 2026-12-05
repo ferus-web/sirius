@@ -29,6 +29,7 @@ mkShell {
     libGL
     harfbuzz
     fribidi
+    libgbm
 
     # browser shell
     gtk4
@@ -62,5 +63,6 @@ mkShell {
     libxkbcommon.dev
     gtk4.dev
     libadwaita.dev
+    libgbm
   ];
 }

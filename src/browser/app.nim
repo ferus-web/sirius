@@ -80,12 +80,18 @@ proc reconstructViewport(state: BrowserState) =
 
   gdk_dmabuf_texture_builder_set_width(builder, uint32(state.viewportSize.x))
   gdk_dmabuf_texture_builder_set_height(builder, uint32(state.viewportSize.y))
-  gdk_dmabuf_texture_builder_set_fourcc(builder, DRM_FORMAT_ABGR8888)
-  gdk_dmabuf_texture_builder_set_modifier(builder, DRM_FORMAT_MOD_LINEAR)
+  gdk_dmabuf_texture_builder_set_fourcc(
+    builder, cast[uint32](state.view.bufferFourcc) #[ DRM_FORMAT_ABGR8888 ]#
+  )
+  gdk_dmabuf_texture_builder_set_modifier(
+    builder, state.view.bufferModifier #[ DRM_FORMAT_MOD_LINEAR ]#
+  )
 
   gdk_dmabuf_texture_builder_set_fd(builder, 0, state.view.bufferFd)
   gdk_dmabuf_texture_builder_set_stride(builder, 0, state.view.bufferStride)
-  gdk_dmabuf_texture_builder_set_offset(builder, 0, 0)
+  gdk_dmabuf_texture_builder_set_offset(
+    builder, 0, state.view.bufferOffset #[ 0 ]#
+  )
 
   var err: pointer
   let texture = gdk_dmabuf_texture_builder_build(builder, nil, nil, err.addr)
@@ -93,6 +99,8 @@ proc reconstructViewport(state: BrowserState) =
   if texture != nil:
     gtk_picture_set_paintable(state.tab.viewport, texture)
     g_object_unref(texture)
+  else:
+    assert off
 
   g_object_unref(builder)
 

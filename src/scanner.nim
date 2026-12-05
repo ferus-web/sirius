@@ -345,7 +345,8 @@ proc {toNimIdent(op.name)}*(ctx: {ctx}{emitArgumentsInSignature(isClient, op.arg
       &"    if msg.argc > {argc.hi}'u8 or msg.argc < {argc.lo}'u8: return err(&\"{op.name}: Argument count mismatch\")\n\n"
 
     var fdCount: uint8
-    for i, arg in op.args:
+    var i: uint8
+    for arg in op.args:
       case arg.typ
       of ArgType.FileDescriptor:
         if arg.optional:
@@ -367,6 +368,8 @@ proc {toNimIdent(op.name)}*(ctx: {ctx}{emitArgumentsInSignature(isClient, op.arg
           buffer &=
             &"    if !{optTmp}: return err(\"{op.name}: Missing non-optional argument '{arg.name}' ({arg.typ}) at position {i}\")\n"
           buffer &= &"    else: params.{arg.name} = &{optTmp}\n"
+
+        inc i
 
   buffer &= &"\n  ok(ensureMove(params))"
   ensureMove(buffer)

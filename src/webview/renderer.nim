@@ -8,7 +8,7 @@ import ./[branding, cookie_jar, hit_testing, flags, types]
 import pkg/[chronicles, chroma, pixie, results, shakar, url, vmath]
 import
   components/aux/[pretty, stream_utils],
-  components/gfx/[core, init, painter, font_loader],
+  components/gfx/[core, init, painter, font_loader, types],
   components/dom/[dom, tags],
   components/css/types,
   components/html/[parser, dom_utils, data_parser, meta],
@@ -212,7 +212,7 @@ proc initRenderer*(ipcChannel: int32, opts: WebViewOpts): WebRenderer =
     imageCache: newTable[string, pixie.Image](),
     failedPlaceholderImage: newImage(64, 64),
     cookieJar: loadCookieJar(),
-    renderCtx: newRenderingContext(vec2(640, 480)),
+    renderCtx: newRenderingContext(ivec2(640, 480)),
     opts: opts,
   )
 
@@ -856,7 +856,7 @@ proc handleFocusedElement(view: WebRenderer, clicked: bool = false) =
     handleFocusedDomElement(view, elem, Element(elem.domNode), clicked = clicked)
 
 proc handleWindowResize(view: WebRenderer, viewportSize: IVec2) =
-  view.renderCtx.resize(vec2(viewportSize))
+  view.renderCtx.resize(viewportSize)
   view.reflow()
 
 proc executeOneMacrotask(view: WebRenderer) =
@@ -973,40 +973,50 @@ proc handleIPCMessage(view: WebRenderer) =
       view.reflow()
       view.dom.state = NodeState.None
 
-    let dmabufFd = -1'i32 # VulkanContext(view.renderCtx.fig.ctx).exportBufferFd()
+    let dmabufFd = view.renderCtx.exporter.fds[0]
+    if view.lastDmabufFd != dmabufFd:
+      view.client.useGraphicsFD(
+        FileDescriptor(dmabufFd),
+        stride = view.renderCtx.exporter.strides[0],
+        offset = view.renderCtx.exporter.offsets[0],
+        modifier = view.renderCtx.exporter.modifier,
+        numPlanes = view.renderCtx.exporter.numPlanes,
+        fourcc = cast[int32](view.renderCtx.exporter.fourcc),
+      )
+      view.lastDmabufFd = dmabufFd
+      assert *view.client.send()
 
     view.client.encoder.encode(MasterOp.FrameDrawn)
     discard view.client.send()
-
-    if view.lastDmabufFd != dmabufFd:
-      view.client.encoder.encode(MasterOp.UseGraphicsFD)
-      view.client.encoder.push(FileDescriptor(dmabufFd))
-      # debugecho &"update fd {lastDmabufFd} => {dmabufFd}"
-      view.lastDmabufFd = dmabufFd
-      assert *view.client.send()
   of RenderOp.Close:
     view.running = false
   of RenderOp.ResizeRenderTarget:
     let dims = &msg.argument(0, vmath.IVec2)
-    if vec2(dims) == view.renderCtx.renderSize:
+    if dims == view.renderCtx.renderSize:
       return
 
     handleWindowResize(view, dims)
     view.renderCtx.drawTree()
 
-    view.client.encoder.encode(MasterOp.FrameDrawn)
-    assert *view.client.send()
-
     view.client.encoder.encode(MasterOp.TargetResized)
     view.client.encoder.push(dims)
-    view.client.encoder.push(0)
-      # VulkanContext(view.renderCtx.fig.ctx).exportBufferStride())
+    view.client.encoder.push(view.renderCtx.exporter.strides[0])
     assert *view.client.send()
 
-    if view.lastDmabufFd >= 0'i32:
-      view.client.encoder.encode(MasterOp.UseGraphicsFD)
-      view.client.encoder.push(FileDescriptor(view.lastDmabufFd))
-      assert *view.client.send()
+    let newFd = view.renderCtx.exporter.fds[0]
+    if newFd >= 0'i32:
+      view.client.useGraphicsFD(
+        FileDescriptor(newFd),
+        stride = view.renderCtx.exporter.strides[0],
+        offset = view.renderCtx.exporter.offsets[0],
+        modifier = view.renderCtx.exporter.modifier,
+        numPlanes = view.renderCtx.exporter.numPlanes,
+        fourcc = cast[int32](view.renderCtx.exporter.fourcc),
+      )
+      view.lastDmabufFd = newFd
+
+    view.client.encoder.encode(MasterOp.FrameDrawn)
+    assert *view.client.send()
   of RenderOp.ViewportScroll:
     let scrollVel = &msg.argument(0, vmath.Vec2)
     view.renderCtx.scrollVelocity = scrollVel.y * 0.25'f32 # TODO: horizontal scrolling
@@ -1029,11 +1039,17 @@ proc handleIPCMessage(view: WebRenderer) =
       repeat = &msg.argument(2, bool),
     )
   of RenderOp.SendGraphicsFD:
-    view.client.encoder.encode(MasterOp.UseGraphicsFD)
-    view.client.encoder.push(
-      FileDescriptor(-1) # VulkanContext(view.renderCtx.fig.ctx).exportBufferFd())
-    )
-    assert *view.client.send()
+    when ChosenBackend == Backend.GLES:
+      view.client.useGraphicsFD(
+        FileDescriptor(view.renderCtx.exporter.fds[0]),
+        stride = view.renderCtx.exporter.strides[0],
+        offset = view.renderCtx.exporter.offsets[0],
+        modifier = view.renderCtx.exporter.modifier,
+        numPlanes = view.renderCtx.exporter.numPlanes,
+        fourcc = cast[int32](view.renderCtx.exporter.fourcc),
+      )
+
+    discard
   of RenderOp.ClipboardWriteAck:
     let promiseId = &msg.argument(0, uint32)
 

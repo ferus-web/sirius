@@ -7,7 +7,7 @@ when types.ChosenBackend == Backend.GLES:
 logScope:
   topics = "gfx/init"
 
-proc newRenderingContext*(renderSize: vmath.Vec2): RenderingContext =
+proc newRenderingContext*(renderSize: vmath.IVec2): RenderingContext =
   debug "Creating new rendering context"
   let ctx = RenderingContext(renderSize: renderSize)
   ctx.initialize()

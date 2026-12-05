@@ -124,6 +124,7 @@ let
   EGL_OPENGL_ES2_BIT*: int32
   EGL_CONTEXT_CLIENT_VERSION*: int32
   EGL_DEFAULT_DISPLAY*: pointer
+
 #define EGL_ALPHA_FORMAT                  0x3088
 #define EGL_ALPHA_FORMAT_NONPRE           0x308B
 #define EGL_ALPHA_FORMAT_PRE              0x308C
@@ -164,3 +165,44 @@ let
   EGL_PLATFORM_SURFACELESS_MESA* = 0x31DD'i32
   EGL_OPENGL_ES_API* = 0x30A0'i32
   EGL_OPENGL_ES3_BIT* = 0x0040'i32
+  EGL_IMAGE_PRESERVED_KHR* = 0x30D2'i32
+  EGL_GL_TEXTURE_2D_KHR* = 0x30B1'i32
+  EGL_LINUX_DRM_FOURCC_EXT* = 0x3271'i32
+  EGL_DMA_BUF_PLANE0_FD_EXT* = 0x3272'i32
+  EGL_DMA_BUF_PLANE0_OFFSET_EXT* = 0x3273'i32
+  EGL_DMA_BUF_PLANE0_PITCH_EXT* = 0x3274'i32
+  EGL_DMA_BUF_PLANE0_MODIFIER_LO_EXT* = 0x3443'i32
+  EGL_DMA_BUF_PLANE0_MODIFIER_HI_EXT* = 0x3444'i32
+  EGL_LINUX_DMA_BUF_EXT* = 0x3270'i32
+
+let
+  eglCreateImageKHR* = cast[proc(
+    disp: EGLDisplay,
+    ctx: EGLContext,
+    a0: int32,
+    texture: EGLClientBuffer,
+    attribs: pointer,
+  ): EGLImage {.cdecl.}](eglGetProcAddress("eglCreateImageKHR"))
+  eglExportDMABUFImageQueryMESA* = cast[proc(
+    disp: EGLDisplay,
+    image: EGLIMage,
+    fourcc: ptr int32,
+    nPlanes: ptr int32,
+    modifier: ptr uint64,
+  ): bool {.cdecl.}](eglGetProcAddress("eglExportDMABUFImageQueryMESA"))
+  eglExportDMABUFImageMESA* = cast[proc(
+    disp: EGLDisplay,
+    image: EGLImage,
+    fd: ptr int32,
+    stride: ptr uint32,
+    offset: ptr uint32,
+  ): bool {.cdecl.}](eglGetProcAddress("eglExportDMABUFImageMESA"))
+  eglDestroyImageKHR* = cast[proc(disp: EGLDisplay, image: EGLImage): bool {.cdecl.}](eglGetProcAddress(
+    "eglDestroyImageKHR"
+  ))
+  glEGLImageTargetTexture2DOES* = cast[proc(v0: int32, image: EGLImage) {.cdecl.}](eglGetProcAddress(
+    "glEGLImageTargetTexture2DOES"
+  ))
+
+# NOTE: This isn't from EGL but a separate file for it is currently overkill. Make a gles3 module or something.
+let GL_RGBA8* = 0x8058'i32

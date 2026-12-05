@@ -27,9 +27,22 @@ proc frameDrawn*(ctx: Client) =
   ctx.encoder.encode(MasterOp.FrameDrawn)
   ctx.send()
 
-proc useGraphicsFD*(ctx: Client, dma: FileDescriptor) =
+proc useGraphicsFD*(
+    ctx: Client,
+    dma: FileDescriptor,
+    stride: uint32,
+    offset: uint32,
+    modifier: uint64,
+    numPlanes: int32,
+    fourcc: int32,
+) =
   ctx.encoder.encode(MasterOp.UseGraphicsFD)
   ctx.encoder.push(dma)
+  ctx.encoder.push(stride)
+  ctx.encoder.push(offset)
+  ctx.encoder.push(modifier)
+  ctx.encoder.push(numPlanes)
+  ctx.encoder.push(fourcc)
   ctx.send()
 
 proc targetResized*(ctx: Client, renderSize: vmath.IVec2, stride: uint32) =
@@ -93,6 +106,11 @@ type
 
   UseGraphicsFDParams* = object
     dma*: FileDescriptor
+    stride*: uint32
+    offset*: uint32
+    modifier*: uint64
+    numPlanes*: int32
+    fourcc*: int32
 
   TargetResizedParams* = object
     renderSize*: vmath.IVec2
@@ -137,9 +155,9 @@ proc params*[T: object](msg: Message[MasterOp], _: typedesc[T]): Result[T, strin
       return err(&"FrameDrawn: Argument count mismatch")
 
   when T is UseGraphicsFDParams:
-    # argc [high]: 0; argc [low]: 0
+    # argc [high]: 5; argc [low]: 5
 
-    if msg.argc > 0'u8 or msg.argc < 0'u8:
+    if msg.argc > 5'u8 or msg.argc < 5'u8:
       return err(&"UseGraphicsFD: Argument count mismatch")
 
     let dmaOpt = msg.fd(0)
@@ -147,6 +165,41 @@ proc params*[T: object](msg: Message[MasterOp], _: typedesc[T]): Result[T, strin
       return
         err(&"UseGraphicsFD: Missing non-optional file descriptor 'dma' at position 0")
     params.dma = &dmaOpt
+    let strideOpt = msg.argument(0, uint32)
+    if !strideOpt:
+      return err(
+        "UseGraphicsFD: Missing non-optional argument 'stride' (Uint32) at position 0"
+      )
+    else:
+      params.stride = &strideOpt
+    let offsetOpt = msg.argument(1, uint32)
+    if !offsetOpt:
+      return err(
+        "UseGraphicsFD: Missing non-optional argument 'offset' (Uint32) at position 1"
+      )
+    else:
+      params.offset = &offsetOpt
+    let modifierOpt = msg.argument(2, uint64)
+    if !modifierOpt:
+      return err(
+        "UseGraphicsFD: Missing non-optional argument 'modifier' (Uint64) at position 2"
+      )
+    else:
+      params.modifier = &modifierOpt
+    let numPlanesOpt = msg.argument(3, int32)
+    if !numPlanesOpt:
+      return err(
+        "UseGraphicsFD: Missing non-optional argument 'numPlanes' (Int32) at position 3"
+      )
+    else:
+      params.numPlanes = &numPlanesOpt
+    let fourccOpt = msg.argument(4, int32)
+    if !fourccOpt:
+      return err(
+        "UseGraphicsFD: Missing non-optional argument 'fourcc' (Int32) at position 4"
+      )
+    else:
+      params.fourcc = &fourccOpt
 
   when T is TargetResizedParams:
     # argc [high]: 2; argc [low]: 2

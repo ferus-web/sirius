@@ -36,5 +36,5 @@ nint128 = ">= 0.3.3"
 chroma = ">= 1.0.0"
 
 [platforms.native]
-include = ["vulkan", "wayland-egl", "libcurl", "fontconfig", "wayland-client", "wayland-egl-backend", "glesv2", "egl", "simdutf", "gtk4", "libadwaita-1", "gmp", "bdw-gc"]
-link = ["vulkan", "wayland-egl", "libcurl", "fontconfig", "wayland-client", "wayland-egl-backend", "glesv2", "egl", "simdutf", "gtk4", "libadwaita-1", "gmp", "bdw-gc"]
+include = ["vulkan", "wayland-egl", "libcurl", "fontconfig", "wayland-client", "wayland-egl-backend", "glesv2", "egl", "simdutf", "gtk4", "libadwaita-1", "gmp", "bdw-gc", "gbm"]
+link = ["vulkan", "wayland-egl", "libcurl", "fontconfig", "wayland-client", "wayland-egl-backend", "glesv2", "egl", "simdutf", "gtk4", "libadwaita-1", "gmp", "bdw-gc", "gbm"]

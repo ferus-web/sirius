@@ -4,6 +4,13 @@
 import pkg/[vmath]
 import components/gfx/[painter, types]
 
-proc resize*(ctx: RenderingContext, size: vmath.Vec2) =
+when types.ChosenBackend == Backend.GLES:
+  import components/gfx/linux/core
+
+proc resize*(ctx: RenderingContext, size: vmath.IVec2) =
   ctx.renderSize = size
+
+  when types.ChosenBackend == Backend.GLES:
+    ctx.resizeImpl(size)
+
   ctx.invalidate()

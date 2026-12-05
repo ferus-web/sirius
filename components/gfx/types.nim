@@ -15,7 +15,15 @@ const ChosenBackend* =
 
 when ChosenBackend == Backend.GLES:
   import pkg/surfer/backend/wayland/bindings/[gles2]
-  import components/impure/egl
+  import components/impure/egl, components/impure/gbm/prelude as gbm
+
+  type BufferExporter* = object
+    fds*: array[4, int32]
+    strides*: array[4, uint32]
+    offsets*: array[4, uint32]
+    modifier*: uint64
+    numPlanes*: int32
+    fourcc*: gbm.GBMFormat
 
 type
   Operation* {.pure, size: sizeof(uint8).} = enum
@@ -44,9 +52,17 @@ type
       display*: egl.EGLDisplay
       egl*: egl.EGLContext
 
+      device*: gbm.Device
+      
+      bufferObject*: gbm.BufferObject
+      fbo*, outputTexture*: gles2.GLuint
+      image*: egl.EGLImage
+
+      exporter*: BufferExporter
+
     # End backend-specific data
     #!fmt: on
-    renderSize*: vmath.Vec2
+    renderSize*: vmath.IVec2
     tree*: LayoutNode
 
     cmd*: seq[Command]

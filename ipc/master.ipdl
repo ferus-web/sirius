@@ -2,6 +2,11 @@
 
 (op UseGraphicsFD
   (@fd dma)
+  (@u32 stride)
+  (@u32 offset)
+  (@u64 modifier)
+  (@i32 numPlanes)
+  (@i32 fourcc)
 )
 
 (op TargetResized

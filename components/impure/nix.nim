@@ -7,6 +7,7 @@ const
   SupportsLinuxPrctls* = defined(linux)
   SupportsEpoll* = defined(linux)
   SupportsPidfd* = defined(linux)
+  SupportsDRM* = defined(linux)
 
 proc prctl*(
   op: int32,

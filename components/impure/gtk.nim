@@ -157,12 +157,6 @@ proc gdk_keyval_to_unicode*(keyval: uint32): uint32
 
 {.pop.}
 
-{.push importc, header: "<drm/drm_fourcc.h>".}
-let
-  DRM_FORMAT_ABGR8888*: uint32
-  DRM_FORMAT_MOD_LINEAR*: uint64
-{.pop.}
-
 {.push header: "<adwaita.h>".}
 
 type

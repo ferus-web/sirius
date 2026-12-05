@@ -11,6 +11,9 @@ import
   components/os/fonts,
   components/html/form/types
 
+when ChosenBackend == Backend.GLES:
+  import components/gfx/linux/core
+
 proc textLayout(
     box: Rect,
     # spans: openArray[(FontStyle, string)],
@@ -316,12 +319,6 @@ func reuploadImage*(ctx: RenderingContext, name: string) =
   # ctx.imageReuploadQueue.addLast(name)
   discard
 
-proc presentDisplayList(ctx: RenderingContext) =
-  #[ ctx.fig.renderFrame(
-    nodes = ctx.displayList, frameSize = vec2(ctx.renderSize), clearMain = true
-  )]#
-  discard
-
 proc buildDisplayList(ctx: RenderingContext) =
   #[ ctx.displayList = Renders()
   if ctx.tree == nil:
@@ -383,6 +380,9 @@ proc drawTree*(ctx: RenderingContext) =
 
   #ctx.displayList.layers[ZLevel(0)].nodes[cast[int16](ctx.transformNode)].transform.translation =
   #  ctx.viewerPosition
+
+  when ChosenBackend == Backend.GLES:
+    ctx.presentDisplayList()
 
   #[ let vk = VulkanContext(ctx.fig.ctx)
   vk.beginFrame(frameSize = ctx.renderSize)

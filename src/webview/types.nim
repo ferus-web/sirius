@@ -120,8 +120,13 @@ type
     opts*: WebViewOpts
     callbacks*: WebViewCallbacks
 
+    # TODO: Put this behind a compile time platform flag
     bufferFd*: int32
     bufferStride*: uint32
+    bufferOffset*: uint32
+    bufferModifier*: uint64
+    bufferNumPlanes*: int32
+    bufferFourcc*: int32
 
     loop*: EventLoop
 

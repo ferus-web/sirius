@@ -205,6 +205,12 @@ proc handleIPCMessage(view: WebView, event: Event) =
 
     # debugEcho "tab " & $tab & " uses buffer " & $dmaFd
     view.bufferFd = cast[int32](dmaFd)
+    view.bufferStride = params.stride
+    view.bufferOffset = params.offset
+    view.bufferModifier = params.modifier
+    view.bufferNumPlanes = params.numPlanes
+    view.bufferFourcc = params.fourcc
+
     if view.callbacks.onReconstruct != nil:
       view.callbacks.onReconstruct(view, tabId)
   of MasterOp.AlertMessage:
