@@ -18,9 +18,9 @@ when ChosenBackend == Backend.GLES:
   import components/impure/egl, components/impure/gbm/prelude as gbm
 
   type BufferExporter* = object
-    fds*: array[4, int32]
-    strides*: array[4, uint32]
-    offsets*: array[4, uint32]
+    fd*: int32
+    stride*: uint32
+    offset*: uint32
     modifier*: uint64
     numPlanes*: int32
     fourcc*: gbm.GBMFormat

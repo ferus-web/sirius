@@ -70,25 +70,24 @@ proc setupRenderBuffers(ctx: RenderingContext) =
     "Cannot create FBO",
   )
 
-  ctx.exporter.fds = [fd, -1'i32, -1'i32, -1'i32]
-  ctx.exporter.strides = [stride, 0'u32, 0'u32, 0'u32]
-  ctx.exporter.offsets = [offset, 0'u32, 0'u32, 0'u32]
+  ctx.exporter.fd = fd
+  ctx.exporter.stride = stride
+  ctx.exporter.offset = offset
   ctx.exporter.modifier = modifier
   ctx.exporter.numPlanes = 1
   ctx.exporter.fourcc = fourcc
 
-  info "Exported buffers",
+  debug "Exported buffers",
     numPlanes = ctx.exporter.numPlanes,
     fourcc = toHex(cast[int32](ctx.exporter.fourcc)),
     modifier = toHex(ctx.exporter.modifier),
-    stride0 = ctx.exporter.strides[0],
-    offset0 = ctx.exporter.offsets[0]
+    stride0 = ctx.exporter.stride,
+    offset0 = ctx.exporter.offset
 
 proc destroyRenderBuffers(ctx: RenderingContext) =
-  for i in 0 ..< 4:
-    if ctx.exporter.fds[i] >= 0'i32:
-      discard posix.close(ctx.exporter.fds[i])
-      ctx.exporter.fds[i] = -1'i32
+  if ctx.exporter.fd >= 0'i32:
+    discard posix.close(ctx.exporter.fd)
+    ctx.exporter.fd = 0'i32
 
   if cast[pointer](ctx.image) != nil:
     discard egl.eglDestroyImageKHR(ctx.display, ctx.image)
@@ -169,7 +168,7 @@ proc presentDisplayList*(ctx: RenderingContext) =
   glBindFramebuffer(GL_FRAMEBUFFER, ctx.fbo)
   glViewport(0, 0, ctx.renderSize.x, ctx.renderSize.y)
 
-  glClearColor(1.0'f32, 0.0'f32, 1.0'f32, 1.0'f32)
+  glClearColor(1.0'f32, 1.0'f32, 1.0'f32, 1.0'f32)
   glClear(GL_COLOR_BUFFER_BIT)
 
   glFinish()

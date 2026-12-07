@@ -925,6 +925,7 @@ proc handleKeyboardEvent(view: WebRenderer, key, keycode: string, repeat: bool) 
   if key == "Tab":
     view.renderCtx.paintDebugBounds = not view.renderCtx.paintDebugBounds
     view.reflow()
+    echo view.renderCtx.tree.dump()
 
 proc handleClipboardWriteAck(view: WebRenderer, promiseId: uint32) =
   let promise = view.clipboardPromises[promiseId]
@@ -973,21 +974,19 @@ proc handleIPCMessage(view: WebRenderer) =
       view.reflow()
       view.dom.state = NodeState.None
 
-    let dmabufFd = view.renderCtx.exporter.fds[0]
+    let dmabufFd = view.renderCtx.exporter.fd
     if view.lastDmabufFd != dmabufFd:
       view.client.useGraphicsFD(
         FileDescriptor(dmabufFd),
-        stride = view.renderCtx.exporter.strides[0],
-        offset = view.renderCtx.exporter.offsets[0],
+        stride = view.renderCtx.exporter.stride,
+        offset = view.renderCtx.exporter.offset,
         modifier = view.renderCtx.exporter.modifier,
         numPlanes = view.renderCtx.exporter.numPlanes,
         fourcc = cast[int32](view.renderCtx.exporter.fourcc),
       )
       view.lastDmabufFd = dmabufFd
-      assert *view.client.send()
 
-    view.client.encoder.encode(MasterOp.FrameDrawn)
-    discard view.client.send()
+    view.client.frameDrawn()
   of RenderOp.Close:
     view.running = false
   of RenderOp.ResizeRenderTarget:
@@ -998,25 +997,23 @@ proc handleIPCMessage(view: WebRenderer) =
     handleWindowResize(view, dims)
     view.renderCtx.drawTree()
 
-    view.client.encoder.encode(MasterOp.TargetResized)
-    view.client.encoder.push(dims)
-    view.client.encoder.push(view.renderCtx.exporter.strides[0])
-    assert *view.client.send()
+    view.client.targetResized(
+      renderSize = dims, stride = view.renderCtx.exporter.stride
+    )
 
-    let newFd = view.renderCtx.exporter.fds[0]
+    let newFd = view.renderCtx.exporter.fd
     if newFd >= 0'i32:
       view.client.useGraphicsFD(
         FileDescriptor(newFd),
-        stride = view.renderCtx.exporter.strides[0],
-        offset = view.renderCtx.exporter.offsets[0],
+        stride = view.renderCtx.exporter.stride,
+        offset = view.renderCtx.exporter.offset,
         modifier = view.renderCtx.exporter.modifier,
         numPlanes = view.renderCtx.exporter.numPlanes,
         fourcc = cast[int32](view.renderCtx.exporter.fourcc),
       )
       view.lastDmabufFd = newFd
 
-    view.client.encoder.encode(MasterOp.FrameDrawn)
-    assert *view.client.send()
+    view.client.frameDrawn()
   of RenderOp.ViewportScroll:
     let scrollVel = &msg.argument(0, vmath.Vec2)
     view.renderCtx.scrollVelocity = scrollVel.y * 0.25'f32 # TODO: horizontal scrolling
@@ -1041,9 +1038,9 @@ proc handleIPCMessage(view: WebRenderer) =
   of RenderOp.SendGraphicsFD:
     when ChosenBackend == Backend.GLES:
       view.client.useGraphicsFD(
-        FileDescriptor(view.renderCtx.exporter.fds[0]),
-        stride = view.renderCtx.exporter.strides[0],
-        offset = view.renderCtx.exporter.offsets[0],
+        FileDescriptor(view.renderCtx.exporter.fd),
+        stride = view.renderCtx.exporter.stride,
+        offset = view.renderCtx.exporter.offset,
         modifier = view.renderCtx.exporter.modifier,
         numPlanes = view.renderCtx.exporter.numPlanes,
         fourcc = cast[int32](view.renderCtx.exporter.fourcc),
