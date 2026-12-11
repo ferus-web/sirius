@@ -19,6 +19,8 @@ type
     viewport: ptr GtkPicture
 
     dead: bool
+    frameAcked: bool
+    viewportSize: vmath.IVec2
 
   BrowserState = ref object
     view: WebView
@@ -36,9 +38,6 @@ type
     tabs: seq[BrowserTab]
     tab: BrowserTab
 
-    frameAcked: bool
-
-    viewportSize: vmath.IVec2
     scrollDelta: vmath.Vec2
 
 proc userNavigationRequest(state: BrowserState, target: string) =
@@ -68,33 +67,50 @@ proc userNavigationRequest(state: BrowserState, target: string) =
 
   # TODO: do that.
 
-proc reconstructViewport(state: BrowserState) =
-  if state.view.bufferFd < 0:
+type TextureFds = object
+  dma, release: cint
+
+proc releaseTexture(data: pointer) {.cdecl, raises: [].} =
+  let fds = cast[ptr TextureFds](data)
+  discard posix.close(fds.dma)
+  discard posix.close(fds.release)
+  deallocShared(fds)
+
+proc reconstructViewport(view: WebView, tab: BrowserTab) =
+  if view.bufferFd < 0:
     return
 
-  if state.viewportSize.x <= 0 or state.viewportSize.y <= 0:
+  if view.bufferSize.x <= 0 or view.bufferSize.y <= 0:
+    view.releaseGraphicsFrame()
     return
 
   let builder = gdk_dmabuf_texture_builder_new()
+  defer:
+    g_object_unref(builder)
   gdk_dmabuf_texture_builder_set_display(builder, gdk_display_get_default())
+  gdk_dmabuf_texture_builder_set_width(builder, uint32(view.bufferSize.x))
+  gdk_dmabuf_texture_builder_set_height(builder, uint32(view.bufferSize.y))
+  gdk_dmabuf_texture_builder_set_fourcc(builder, view.bufferFourcc)
+  gdk_dmabuf_texture_builder_set_modifier(builder, view.bufferModifier)
+  gdk_dmabuf_texture_builder_set_n_planes(builder, 1)
+  gdk_dmabuf_texture_builder_set_fd(builder, 0, view.bufferFd)
+  gdk_dmabuf_texture_builder_set_stride(builder, 0, view.bufferStride)
+  gdk_dmabuf_texture_builder_set_offset(builder, 0, view.bufferOffset)
 
-  gdk_dmabuf_texture_builder_set_width(builder, uint32(state.viewportSize.x))
-  gdk_dmabuf_texture_builder_set_height(builder, uint32(state.viewportSize.y))
-  gdk_dmabuf_texture_builder_set_fourcc(builder, DRM_FORMAT_ABGR8888)
-  gdk_dmabuf_texture_builder_set_modifier(builder, DRM_FORMAT_MOD_LINEAR)
-
-  gdk_dmabuf_texture_builder_set_fd(builder, 0, state.view.bufferFd)
-  gdk_dmabuf_texture_builder_set_stride(builder, 0, state.view.bufferStride)
-  gdk_dmabuf_texture_builder_set_offset(builder, 0, 0)
-
+  let fds = cast[ptr TextureFds](allocShared0(sizeof(TextureFds)))
+  fds[] = TextureFds(dma: view.bufferFd, release: view.bufferReleaseFd)
+  view.bufferFd = -1
+  view.bufferReleaseFd = -1
   var err: pointer
-  let texture = gdk_dmabuf_texture_builder_build(builder, nil, nil, err.addr)
+  let texture = gdk_dmabuf_texture_builder_build(builder, releaseTexture, fds, err.addr)
 
   if texture != nil:
-    gtk_picture_set_paintable(state.tab.viewport, texture)
+    gtk_picture_set_paintable(tab.viewport, texture)
     g_object_unref(texture)
-
-  g_object_unref(builder)
+  else:
+    releaseTexture(fds)
+    if err != nil:
+      g_error_free(err)
 
 proc onFrameTick(
     widget: ptr EGtkWidget, frameClock: ptr GdkFrameClock, userData: pointer
@@ -117,12 +133,12 @@ proc onFrameTick(
   if currSize.x == 0 or currSize.y == 0:
     return G_SOURCE_CONTINUE
 
-  if currSize != browser.viewportSize and browser.frameAcked:
-    browser.view.resizeRenderTarget(browser.tab.id, currSize)
-
-  if browser.frameAcked:
-    browser.view.requestFrame(browser.tab.id)
-    browser.frameAcked = false
+  if browser.tab.frameAcked:
+    if currSize != browser.tab.viewportSize:
+      browser.view.resizeRenderTarget(browser.tab.id, currSize)
+    else:
+      browser.view.requestFrame(browser.tab.id)
+    browser.tab.frameAcked = false
 
   if browser.scrollDelta.x != 0'f32 or browser.scrollDelta.y != 0'f32:
     # TODO: maybe if only one of them (likely) got changed, we can only send the one
@@ -207,6 +223,7 @@ proc interactionNewTab(browser: BrowserState) =
     id: browser.view.createTab(),
     container: container,
     viewport: cast[ptr GtkPicture](gtk_picture_new()),
+    frameAcked: true,
   )
   browser.tabs &= tab
   browser.tab = tab
@@ -266,13 +283,6 @@ proc interactionSwitchTab(browser: BrowserState, tab: BrowserTab) =
   if browser.tab.dead:
     showDeadTabPage(browser)
     return
-
-  # also send it a resize packet just so it's up to date on the viewport state, since
-  # we don't send those to unfocused tabs
-  browser.view.resizeRenderTarget(tab.id, browser.viewportSize)
-
-  # we also need to request the graphics FD again because we're amnesiacs
-  browser.view.requestGraphicsFd(tab.id)
 
 proc setStatusText*(browser: BrowserState, text: Option[string] = none(string)) =
   if browser.statusBar == nil or browser.statusLabel == nil:
@@ -493,11 +503,10 @@ proc handleDeadChild(state: BrowserState, tabId: TabID, process: Process) =
     for tab in state.tabs:
       if tab.id == tabId:
         tab.dead = true
+        if tab.viewport != nil:
+          gtk_picture_set_paintable(tab.viewport, nil)
 
     if state.tab.id == tabId:
-      gtk_picture_set_paintable(state.tab.viewport, nil)
-      discard posix.close(state.view.bufferFd)
-
       showDeadTabPage(state)
   else:
     unreachable
@@ -583,15 +592,24 @@ proc clipboardReadText(state: BrowserState, tab: TabID, promiseId: uint32) =
 
 proc attachIPCEventHandlers(state: BrowserState) =
   state.view.onFrameDrawn = proc(view: WebView, tab: TabID) =
-    state.frameAcked = true
-    state.reconstructViewport()
+    for candidate in state.tabs:
+      if candidate.id == tab:
+        candidate.frameAcked = true
+        break
 
   state.view.onReconstruct = proc(view: WebView, tab: TabID) =
-    state.reconstructViewport()
+    for candidate in state.tabs:
+      if candidate.id == tab and not candidate.dead:
+        view.reconstructViewport(candidate)
+        return
+    view.releaseGraphicsFrame()
 
   state.view.onResize = proc(view: WebView, tab: TabID, size: vmath.IVec2) =
     info "Render target resized", size = size, stride = view.bufferStride
-    state.viewportSize = size
+    for candidate in state.tabs:
+      if candidate.id == tab:
+        candidate.viewportSize = size
+        break
 
   state.view.onProcessFault = proc(view: WebView, tab: TabID, process: Process) =
     state.handleDeadChild(tab, process)
@@ -624,9 +642,7 @@ proc attachIPCEventHandlers(state: BrowserState) =
     state.setStatusText(status)
 
 proc startBrowserShell*(view: WebView, args: argparser.Input) =
-  let browser = BrowserState(
-    args: args, view: view, frameAcked: true, viewportSize: ivec2(640, 480)
-  )
+  let browser = BrowserState(args: args, view: view)
   let app = adw_application_new("xyz.xtrayambak.sirius", 0)
 
   discard g_signal_connect_data(

@@ -10,6 +10,7 @@ import
   components/layout/[output_manager, types],
   components/os/fonts
 import pkg/[bumpy, chronicles, shakar, vmath]
+from pkg/figdraw/common/fonttypes import bounding
 
 logScope:
   topics = "layout/flow"

@@ -8,14 +8,16 @@ backend = "C"
 binaries = ["sirius", "scanner", "balde", "niskriya", "examples/hello/main"]
 
 [toolchain]
-version = "2.2.0"
+version = "2.2.12"
 
 [dependencies]
 pixie = ">= 6.1.0"
 patty = ">= 0.3.5"
 webidl2nim = ">= 0.0.1"
 jsony = ">= 1.1.6"
-"gh:elcritch/harfbuzzy" = "#2bcbbc6c1e175c38b09a66384bbeb5601245f910"
+"gh:elcritch/figdraw" = ">= 0.53.2"
+"gh:elcritch/harfbuzzy" = ">= 0.8.1"
+"gh:treeform/vk14" = "#183cf440d6460d97c6b35d6346079d9982f8cd57"
 url = ">= 0.1.9"
 chame = ">= 1.0.5"
 shakar = ">= 0.1.3"
@@ -25,7 +27,7 @@ yaml = ">= 2.2.1"
 results = ">= 0.5.1"
 fuzzy = ">= 0.1.0"
 supersnappy = ">= 2.1.4"
-sdfy = ">= 0.8.1"
+sdfy = ">= 0.8.5"
 variant = ">= 0.3.1"
 curly = ">= 1.1.1"
 bumpy = ">= 1.1.3"
@@ -37,5 +39,5 @@ chroma = ">= 1.0.0"
 nint128 = ">= 0.3.3"
 
 [platforms.native]
-include = ["vulkan", "wayland-egl", "libcurl", "fontconfig", "wayland-client", "wayland-egl-backend", "glesv2", "egl", "simdutf", "gtk4", "libadwaita-1", "gmp", "bdw-gc"]
-link = ["vulkan", "wayland-egl", "libcurl", "fontconfig", "wayland-client", "wayland-egl-backend", "glesv2", "egl", "simdutf", "gtk4", "libadwaita-1", "gmp", "bdw-gc"]
+include = ["vulkan", "libcurl", "fontconfig", "glesv2", "egl", "simdutf", "gtk4", "libadwaita-1", "gmp", "bdw-gc"]
+link = ["vulkan", "libcurl", "fontconfig", "glesv2", "egl", "simdutf", "gtk4", "libadwaita-1", "gmp", "bdw-gc"]

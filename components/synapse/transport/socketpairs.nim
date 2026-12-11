@@ -15,8 +15,7 @@ logScope:
 
 const
   MaxPacketSize* = 65536 # source: trust me bro
-  MaxFDs* = 2
-    # We really shouldn't need more than one fd per messages that require it, much less two.
+  MaxFDs* = 2 # A shared frame carries its DMA-BUF and its lease pipe.
 
 type
   IPCDefect* = object of Defect
@@ -73,17 +72,16 @@ proc blockForMessage*[O: SomeOrdinal](
   while cmsg != nil:
     if cmsg.cmsg_level == posix.SOL_SOCKET and cmsg.cmsg_type == posix.SCM_RIGHTS:
       let
-        payloadSize = cmsg.cmsg_len
-        numFds = payloadSize div cast[uint64](sizeof(int32))
+        payloadSize = cmsg.cmsg_len - posix.CMSG_LEN(0)
+        numFds = payloadSize div csize_t(sizeof(cint))
         fdList = cast[ptr UncheckedArray[int32]](posix.CMSG_DATA(cmsg))
 
-      if *message:
-        message.applyThis:
-          for i in 0 ..< numFds:
-            if fdList[i] == 0:
-              continue
-
-            this.fds &= fdList[i]
+      for i in 0 ..< numFds:
+        if *message:
+          message.applyThis:
+            this.fds.add(fdList[i])
+        else:
+          discard posix.close(fdList[i])
 
     cmsg = posix.CMSG_NXTHDR(msg.addr, cmsg)
 
@@ -102,22 +100,27 @@ proc createSocketPair*(): Result[SocketPair, string] {.sideEffect.} =
 proc send*(
     fd: int32, sharedFds: seq[int32], buffer: EncodedBuffer
 ): Result[void, string] =
+  if sharedFds.len > MaxFDs:
+    return err("Too many file descriptors for one IPC message")
+
   let buffer = cast[string](buffer)
   var
     iov = posix.IOVec(
       iov_base: cast[pointer](buffer[0].addr), iov_len: cast[uint64](buffer.len)
     )
     msg = posix.TMsgHdr(msg_iov: iov.addr, msg_iovlen: 1)
+    ctrlBuf: seq[char]
 
   if sharedFds.len > 0:
-    var ctrlBuf = newSeq[char](posix.CMSG_SPACE(cast[uint64](sizeof(int32))))
+    let payloadSize = csize_t(sharedFds.len * sizeof(cint))
+    ctrlBuf = newSeq[char](posix.CMSG_SPACE(payloadSize))
     msg.msg_control = ctrlBuf[0].addr
     msg.msg_controllen = cast[posix.SockLen](ctrlBuf.len)
 
     let cmsg = posix.CMSG_FIRSTHDR(msg.addr)
     cmsg.cmsg_level = SOL_SOCKET
     cmsg.cmsg_type = SCM_RIGHTS
-    cmsg.cmsg_len = CMSG_LEN(cast[uint64](sizeof(int32))) * cast[uint64](sharedFds.len)
+    cmsg.cmsg_len = CMSG_LEN(payloadSize)
 
     let fds = cast[ptr UncheckedArray[int32]](CMSG_DATA(cmsg))
     for i, fd in sharedFds:

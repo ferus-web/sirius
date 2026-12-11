@@ -20,6 +20,7 @@ mkShell {
     curlWs
     clang
     wayland
+    vulkan-loader
     libxkbcommon
     fontconfig
     simdutf

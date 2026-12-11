@@ -38,16 +38,16 @@
       "checksum": "431035f59da85cf2e4c3e272b157e852a930507ca6b25cadae82cae95e9e4689"
     },
     "json_serialization": {
-      "version": "0.5.0",
-      "commit": "d27e8422d0d359ad9ed0c1fe127661b91d4dced4",
+      "version": "0.5.1",
+      "commit": "92a8a05528b0fbc1b4cd91e76daaae57c1ae3a47",
       "url": "https://github.com/status-im/nim-json-serialization",
-      "checksum": "7db852246df3441143132612d77c75f3daaa0e4a29c9914d3f29034673e93885"
+      "checksum": "440bee247768c49263c004d7d2babc3bb736309f503ebc8b214c1dc987b2c063"
     },
     "gh:elcritch/harfbuzzy": {
-      "version": "0.0.0",
-      "commit": "2bcbbc6c1e175c38b09a66384bbeb5601245f910",
+      "version": "0.8.1",
+      "commit": "865a4972a26b433c6fc59da4dbffe4ce18ade146",
       "url": "gh:elcritch/harfbuzzy",
-      "checksum": "c47057969f4993b116d7a4c44dfdbdb33487485ac5dc0daf13cd274c892c9c23"
+      "checksum": "7139a8448d2079a038989f6b391524895d15d400d7b7b600c3be5a44f950c0b8"
     },
     "url": {
       "version": "0.1.9",
@@ -90,12 +90,6 @@
       "commit": "07f6ba8ab96238e5bd1264cf0cea1d1746abb00c",
       "url": "https://github.com/treeform/flatty",
       "checksum": "7c19fafe94ec272a273d373a2ec9849c0ecb97f9bd906ba388e5c0a0e5845ad5"
-    },
-    "gh:planetis-m/vulkan": {
-      "version": "1.4.344",
-      "commit": "07669e9c954d2e18e478015504b7b5b1bb32a0ae",
-      "url": "gh:planetis-m/vulkan",
-      "checksum": "d3f0f57cffadec70a012d25447e33ce8a973c77edb6def28103c8009f261b95b"
     },
     "unicodedb": {
       "version": "0.13.2",
@@ -140,16 +134,16 @@
       "checksum": "6519f588a0e259cf426f286a5678f5aeba6962dad83ed38e36be4a52e0700691"
     },
     "cligen": {
-      "version": "1.11.0",
-      "commit": "9f1f53516fa7f42d4d32869e6afe72fd6e7c4ba6",
+      "version": "1.12.0",
+      "commit": "23ea674752f38dab77ecf862d1f5525fa24179cb",
       "url": "https://github.com/c-blake/cligen.git",
       "checksum": "cdef99324b8189d50fa9f46d8f6358faa5058e1c4499c725637e46e2ee673d44"
     },
     "sdfy": {
-      "version": "0.8.1",
-      "commit": "0404677947b4bbaf70eb3082cc89ac1272f912d0",
+      "version": "0.8.5",
+      "commit": "046d88226fc059414c6f9fa2b171ca61a44d7e69",
       "url": "https://github.com/elcritch/sdfy",
-      "checksum": "6a4c15480b1f14fa975a6e90a55c9bc629d47734894b03dc10f05d178fbfd55e"
+      "checksum": "2168993972789362ac0950a98f2a1f746788f9faaa19b74c82b60d7dfb26ea69"
     },
     "stew": {
       "version": "0.6.4",
@@ -195,7 +189,7 @@
     },
     "stack_strings": {
       "version": "1.1.4",
-      "commit": "8fa11c46787a7754d6fc13df1e51f7193bbab5e8",
+      "commit": "08ef5fd792a5ac749ade0ac1bad4f6edabec2987",
       "url": "https://github.com/termermc/nim-stack-strings/",
       "checksum": "88e8ffc9de56d1f5f5f0fb5e40b29dc59bbd6dbf6346c1d458e9da8598daa3fd"
     },
@@ -252,6 +246,42 @@
       "commit": "a9f23f246fd3a2cdb352cf9b67e970f88ec1507c",
       "url": "https://github.com/rockcavera/nim-nint128",
       "checksum": "80ea76f4c272a01791d72bd0d30d29d42ce0aded19794c7c8f95fa149d4de74d"
+    },
+    "sigils": {
+      "version": "0.31.0",
+      "commit": "8d6647ee3d3ba86affbd095b3a456bd70c5682b2",
+      "url": "https://github.com/elcritch/sigils",
+      "checksum": "6042afd9650dd92b955c5a50be3888f4bc986755ca2aba734de302b23ec650ca"
+    },
+    "gh:nimbase/harfbuzz-nim": {
+      "version": "0.3.0",
+      "commit": "2781852907457030d71fb700084c1d10770a9593",
+      "url": "gh:nimbase/harfbuzz-nim",
+      "checksum": "0dae1f066fd774934d544c126ce9d27ee4f93c45f01f20055c23f615d1fb34a0"
+    },
+    "gh:elcritch/thetos": {
+      "version": "0.17.1",
+      "commit": "9d67ddfbee37c117789df57c62eaf3f28fe7c14f",
+      "url": "gh:elcritch/thetos",
+      "checksum": "b2b85b77e3702784ea768a884adf4a88cd048fd3e044aabdf941b103c56f0fa9"
+    },
+    "gh:elcritch/figdraw": {
+      "version": "0.53.2",
+      "commit": "de809f1064cfa42f607518b4fcd1dfce121908d1",
+      "url": "gh:elcritch/figdraw",
+      "checksum": "6db707aee73687bd1a75006e3159e90663466d7c993863e5ccd7a4b27582247b"
+    },
+    "gh:treeform/vk14": {
+      "version": "0.0.0",
+      "commit": "183cf440d6460d97c6b35d6346079d9982f8cd57",
+      "url": "gh:treeform/vk14",
+      "checksum": "556e1182200335d283b707d17a442dbd3da087e3dbbdaf0b918bf3ac3be1b913"
+    },
+    "threading": {
+      "version": "0.2.1",
+      "commit": "653c8eb013ab1b0486c1ebf06e14d8b79843c385",
+      "url": "https://github.com/nim-lang/threading",
+      "checksum": "e5722fd3a8754cfda55f7f4dfdcfe851939beee39a587a35f81b49a3abb98ef0"
     }
   }
 }

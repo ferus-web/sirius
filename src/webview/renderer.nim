@@ -3,11 +3,11 @@
 ## Copyright (C) 2026 Trayambak Rai (xtrayambak@disroot.org)
 import
   std/
-    [algorithm, monotimes, options, streams, strformat, strutils, sequtils, tables, os]
+    [algorithm, monotimes, options, posix, streams, strformat, strutils, sequtils, tables, os]
+from posix/linux import pipe2
 import ./[branding, cookie_jar, hit_testing, flags, types]
-import
-  pkg/[chronicles, chroma, pixie, results, shakar, url, vmath],
-  components/third_party/figdraw/figdraw/vulkan/vulkan_context
+import pkg/[chronicles, chroma, pixie, results, shakar, url, vmath]
+import pkg/figdraw/[figrender, common/sharedframes]
 import
   components/aux/[pretty, stream_utils],
   components/gfx/[core, init, painter, font_loader],
@@ -280,6 +280,9 @@ proc resolveURLSegment*(
   tryParseURL(segment, some(view.target))
 
 proc reflow(view: WebRenderer) =
+  if view.dom == nil:
+    return
+
   let htmlElemFiltered =
     view.dom.childList.filterIt(it of dom.Element and tagType(Element(it)) == TAG_HTML)
   if htmlElemFiltered.len < 1:
@@ -650,8 +653,6 @@ proc loadStream(view: WebRenderer, resp: Response) =
   else:
     warn "Unhandled content type", typ = &contentType
 
-  view.renderCtx.drawTree()
-
 proc buildRequestHeaders(view: WebRenderer, url: URL): HttpHeaders =
   let cookies = view.cookieJar.match(url)
   var cookieBuffer: string # TODO: Preallocate
@@ -947,6 +948,53 @@ proc handleClipboardReadNack(view: WebRenderer, promiseId: uint32) =
 
   view.clipboardPromises.delete(promiseId)
 
+proc drawSharedFrame(view: WebRenderer) =
+  defer:
+    view.client.frameDrawn()
+
+  var i = view.frameLeases.high
+  while i >= 0:
+    let (frame, releaseFd) = view.frameLeases[i]
+    var status = TPollfd(fd: releaseFd)
+    if posix.poll(status.addr, 1, 0) > 0 and (status.revents and POLLHUP) != 0:
+      frame.close()
+      discard posix.close(releaseFd)
+      view.frameLeases.del(i)
+    dec i
+
+  if view.dom != nil and view.dom.state != NodeState.None:
+    view.reflow()
+    view.dom.state = NodeState.None
+
+  try:
+    view.renderCtx.drawTree()
+  except SharedFrameBusyError:
+    # GTK still holds both buffers. The next frame request can retry.
+    return
+
+  let frame = view.renderCtx.fig.takeSharedFrame()
+  let info = frame.sharedDescriptor().dmabuf
+  let size = ivec2(info.width.int32, info.height.int32)
+
+  # The consumer closes the write end when its imported texture is destroyed.
+  var releasePipe: array[2, cint]
+  if pipe2(releasePipe, O_CLOEXEC) != 0:
+    warn "Could not create graphics lease pipe", error = osErrorMsg(osLastError())
+    frame.close()
+    return
+  defer:
+    discard posix.close(releasePipe[1])
+
+  if size != view.lastFrameSize:
+    view.lastFrameSize = size
+    view.client.targetResized(size, info.stride)
+
+  view.client.useGraphicsFD(
+    size, info.stride, info.offset, info.fourcc, info.modifier,
+    FileDescriptor(info.fd), FileDescriptor(releasePipe[1]),
+  )
+  view.frameLeases.add((frame, releasePipe[0]))
+
 proc handleIPCMessage(view: WebRenderer) =
   let msgOpt = view.client.blockForMessage(RenderOp)
   if !msgOpt:
@@ -958,46 +1006,15 @@ proc handleIPCMessage(view: WebRenderer) =
   case msg.op
   of RenderOp.GotoURL:
     view.loadPage(&msg.argument(0, url.URL))
-  of RenderOp.DrawFrame:
-    view.renderCtx.drawTree()
-
-    if view.dom.state != NodeState.None:
-      view.reflow()
-      view.dom.state = NodeState.None
-
-    let dmabufFd = VulkanContext(view.renderCtx.fig.ctx).exportBufferFd()
-
-    view.client.encoder.encode(MasterOp.FrameDrawn)
-    discard view.client.send()
-
-    if view.lastDmabufFd != dmabufFd:
-      view.client.encoder.encode(MasterOp.UseGraphicsFD)
-      view.client.encoder.push(FileDescriptor(dmabufFd))
-      # debugecho &"update fd {lastDmabufFd} => {dmabufFd}"
-      view.lastDmabufFd = dmabufFd
-      assert *view.client.send()
+  of RenderOp.DrawFrame, RenderOp.SendGraphicsFD:
+    view.drawSharedFrame()
   of RenderOp.Close:
     view.running = false
   of RenderOp.ResizeRenderTarget:
     let dims = &msg.argument(0, vmath.IVec2)
-    if vec2(dims) == view.renderCtx.renderSize:
-      return
-
-    handleWindowResize(view, dims)
-    view.renderCtx.drawTree()
-
-    view.client.encoder.encode(MasterOp.FrameDrawn)
-    assert *view.client.send()
-
-    view.client.encoder.encode(MasterOp.TargetResized)
-    view.client.encoder.push(dims)
-    view.client.encoder.push(VulkanContext(view.renderCtx.fig.ctx).exportBufferStride())
-    assert *view.client.send()
-
-    if view.lastDmabufFd >= 0'i32:
-      view.client.encoder.encode(MasterOp.UseGraphicsFD)
-      view.client.encoder.push(FileDescriptor(view.lastDmabufFd))
-      assert *view.client.send()
+    if dims.x > 0 and dims.y > 0 and vec2(dims) != view.renderCtx.renderSize:
+      handleWindowResize(view, dims)
+    view.drawSharedFrame()
   of RenderOp.ViewportScroll:
     let scrollVel = &msg.argument(0, vmath.Vec2)
     view.renderCtx.scrollVelocity = scrollVel.y * 0.25'f32 # TODO: horizontal scrolling
@@ -1019,12 +1036,6 @@ proc handleIPCMessage(view: WebRenderer) =
       keycode = &msg.argument(1, string),
       repeat = &msg.argument(2, bool),
     )
-  of RenderOp.SendGraphicsFD:
-    view.client.encoder.encode(MasterOp.UseGraphicsFD)
-    view.client.encoder.push(
-      FileDescriptor(VulkanContext(view.renderCtx.fig.ctx).exportBufferFd())
-    )
-    assert *view.client.send()
   of RenderOp.ClipboardWriteAck:
     let promiseId = &msg.argument(0, uint32)
 
@@ -1068,7 +1079,6 @@ proc loop*(view: WebRenderer): int =
     fatal "Failed to register IPC channel into event loop", msg = res.error()
     return -1
 
-  view.lastDmabufFd = -1'i32
   view.running = true
 
   while view.running:
@@ -1090,11 +1100,16 @@ proc loop*(view: WebRenderer): int =
             break
 
   info "Exiting main loop"
-  VulkanContext(view.renderCtx.fig.ctx).releaseBackendResources()
+  for (frame, releaseFd) in view.frameLeases:
+    frame.close()
+    discard posix.close(releaseFd)
+  view.frameLeases.setLen(0)
+  view.renderCtx.fig.closeSharedFrameRenderer()
 
-  print view.dom.cookies
-  if *view.target.hostname:
-    view.cookieJar.domains[&view.target.hostname] = view.dom.cookies
+  if view.dom != nil:
+    print view.dom.cookies
+    if *view.target.hostname:
+      view.cookieJar.domains[&view.target.hostname] = view.dom.cookies
 
   view.cookieJar.collect()
   view.cookieJar.write()
