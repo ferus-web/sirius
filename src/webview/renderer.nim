@@ -514,9 +514,7 @@ proc loadHTMLStream(view: WebRenderer, stream: Stream) =
 
   let title = getDocumentTitle(view.dom)
   if *title:
-    view.client.encoder.encode(MasterOp.SetPageTitle)
-    view.client.encoder.push(&title)
-    assert *view.client.send()
+    view.client.setPageTitle(&title)
 
   # if *title:
   #  view.app.setTitle(&"{&title} — Sirius")
@@ -703,9 +701,7 @@ proc loadPage*(view: WebRenderer, target: url.URL) =
     # The time of origin is basically whenever we created the realm.
   debug "Load page", target = view.target, scheme = view.target.scheme
 
-  view.client.encoder.encode(MasterOp.UpdateNavigation)
-  view.client.encoder.push(view.target)
-  assert(*view.client.send())
+  view.client.updateNavigation(view.target)
 
   case getSchemeType(view.target)
   of SchemeType.Ws, SchemeType.Ftp, SchemeType.Wss:
@@ -730,19 +726,15 @@ proc applyCursorState(view: WebRenderer, layoutNode: LayoutNode) =
   if layoutNode.domNode of tags.HTMLInputElement and
       HTMLInputElement(layoutNode.domNode).kind in
       [some(InputKind.Submit), some(InputKind.Button)]:
-    view.client.encoder.encode(MasterOp.SetPCursorShape)
-    view.client.encoder.push(CursorPredefined.Grabbing)
-    assert *view.client.send()
+    view.client.setPCursorShape(cast[uint8](CursorPredefined.Grabbing))
     return
 
   let cursor = &layoutNode.cursor
   if *cursor.predefined:
     let predef = &cursor.predefined
     if view.lastCursorPredef != predef:
-      view.client.encoder.encode(MasterOp.SetPCursorShape)
-      view.client.encoder.push(predef)
       view.lastCursorPredef = predef
-      discard view.client.send()
+      view.client.setPCursorShape(cast[uint8](predef))
 
 proc submitInputElement(view: WebRenderer, element: HTMLInputElement) =
   let ownerOpt = element.resetFormOwner()
@@ -795,19 +787,17 @@ proc handleFocusedDomElement(
     ),
   )
 
+  var statusText: Option[string]
   if view.dom.factory != nil and layoutNode.domNode != nil and
       layoutNode.domNode of dom.Element and
       Element(layoutNode.domNode).tagType() == TAG_A:
     # TODO: rate-limit this.
     let href = Element(layoutNode.domNode).getAttr(view.dom.factory, "href")
 
-    view.client.encoder.encode(MasterOp.UpdateStatusBar)
     if *href:
-      view.client.encoder.push(serialize(&view.resolveURLSegment(&href)))
-  else:
-    view.client.encoder.encode(MasterOp.UpdateStatusBar)
+      statusText = some(serialize(&view.resolveURLSegment(&href)))
 
-  discard view.client.send()
+  view.client.updateStatusBar(text = ensureMove(statusText))
 
   if clicked:
     if dispatchEvent(
