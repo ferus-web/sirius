@@ -23,7 +23,14 @@ proc decode*[O: SomeOrdinal](decoder: Decoder, op: typedesc[O]): Option[Message[
   var msg: Message[O]
   msg.op = cast[O](decoder.buffer.readUint16(OpPosition))
   msg.argc = decoder.buffer.readUint8(ArgcPosition)
-  msg.buffer = move(decoder.buffer)
+  if msg.argc > 0'u8:
+    # OPTIMIZATION: Instead of giving away our precious little (generally) ~4KB buffer for every argument-carrying operation,
+    # we can instead create a new much smaller (at worst, a few bytes) new buffer, copy the required data into it, and hand over its ownership
+    # to the `Message` instead. Our buffer has too much (hidden) capacity to just waste for no reason.
+    var throwaway = newString(decoder.buffer.len)
+    copyMem(throwaway[0].addr, decoder.buffer[0].addr, decoder.buffer.len)
+
+    msg.buffer = move(throwaway)
 
   some(ensureMove(msg))
 
@@ -38,11 +45,20 @@ proc writeHandle*(decoder: Decoder, size: uint64): ptr char =
   decoder.buffer.setLen(size)
   decoder.buffer[0].addr
 
-func fd*(msg: Message, index: uint8): Option[int32] =
-  if cast[uint8](msg.fds.len) < index:
-    return none(int32)
+func reset*(decoder: Decoder) =
+  privateAccess(types.Decoder)
 
-  some(msg.fds[index])
+  if decoder.buffer.len < 1:
+    return
+
+  zeroMem(decoder.buffer[0].addr, decoder.buffer.len)
+  decoder.buffer.setLen(0)
+
+func fd*(msg: Message, index: uint8): Option[FileDescriptor] =
+  if cast[uint8](msg.fds.len) < index:
+    return none(FileDescriptor)
+
+  some(cast[FileDescriptor](msg.fds[index]))
 
 proc argument*[T](msg: Message, index: uint8, typ: typedesc[T]): Option[T] =
   if msg.argc <= index:

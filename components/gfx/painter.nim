@@ -4,10 +4,10 @@
 import std/[hashes, deques, importutils, monotimes, tables, times, options]
 import
   pkg/[pixie, shakar, vmath],
-  pkg/figdraw/[commons, fignodes, figrender],
-  pkg/figdraw/common/fonttypes,
-  pkg/figdraw/utils/drawutils,
-  pkg/figdraw/vulkan/vulkan_context
+  components/third_party/figdraw/figdraw/[commons, fignodes, figrender],
+  components/third_party/figdraw/figdraw/common/fonttypes,
+  components/third_party/figdraw/figdraw/utils/drawutils,
+  components/third_party/figdraw/figdraw/vulkan/vulkan_context
 import
   components/css/types,
   components/gfx/types,
@@ -164,7 +164,7 @@ proc drawInputElement(
     discard
 
 proc buildFigNodes*(ctx: RenderingContext, node: LayoutNode, parentIdx: FigIdx) =
-  if node == nil:
+  if node == nil or node.display == DisplayMode.None:
     return
 
   let
@@ -192,6 +192,8 @@ proc buildFigNodes*(ctx: RenderingContext, node: LayoutNode, parentIdx: FigIdx) 
     discard ctx.displayList.addChild(ZLevel(0), parentIdx, &borderFig)
 
   case node.display
+  of DisplayMode.None:
+    unreachable
   of DisplayMode.Block, DisplayMode.Inline:
     if ctx.paintDebugBounds:
       discard ctx.displayList.addChild(
