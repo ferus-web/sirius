@@ -44,7 +44,7 @@ proc generateGlobal*(runtime: Runtime): JSValue =
       product: "Gecko",
       productSub: "20100101",
       userAgent:
-        "Mozilla/5.0 Sirius (+https://git.xtrayambak.xyz/ferus-web/sirius; Wayland; Linux x86_64; rv: 0.1.0)",
+        "Mozilla/5.0 Sirius (+https://github.com/ferus-web/sirius; Wayland; Linux x86_64; rv: 0.1.0)",
       vendor: "",
       vendorSub: "",
 

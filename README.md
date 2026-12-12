@@ -10,7 +10,7 @@ It also has a _relatively_ capable embedding API, that lets other Nim programs (
 ![An image of Sirius rendering the second test page](screenshots/test003.jpg)
 
 # contributing
-In order to set up a development environment for hacking on Sirius, check the [contribution guide document](https://git.xtrayambak.xyz/ferus-web/sirius/src/branch/master/docs/CONTRIBUTING.md) for more information.
+In order to set up a development environment for hacking on Sirius, check the [contribution guide document](https://github.com/ferus-web/sirius/src/branch/master/docs/CONTRIBUTING.md) for more information.
 
 # close roadmap
 
