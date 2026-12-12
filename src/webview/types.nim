@@ -3,6 +3,7 @@
 ## Copyright (C) 2026 Trayambak Rai (xtrayambak@disroot.org)
 import std/[options, tables]
 import pkg/[chronicles, pixie, url, vmath]
+import pkg/figdraw/common/sharedframes
 import
   components/gfx/types,
   components/dom/[dom, tags],
@@ -69,7 +70,8 @@ type
 
     cookieJar*: CookieJar
 
-    lastDmabufFd*: int32
+    frameLeases*: seq[(SharedFrame, cint)]
+    lastFrameSize*: vmath.IVec2
     running*: bool
 
     lastCursorPredef*: CursorPredefined
@@ -120,8 +122,11 @@ type
     opts*: WebViewOpts
     callbacks*: WebViewCallbacks
 
-    bufferFd*: int32
-    bufferStride*: uint32
+    bufferFd*, bufferReleaseFd*: int32
+    bufferTab*: TabID
+    bufferSize*: vmath.IVec2
+    bufferStride*, bufferOffset*, bufferFourcc*: uint32
+    bufferModifier*: uint64
 
     loop*: EventLoop
 

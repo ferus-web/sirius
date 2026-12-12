@@ -157,12 +157,6 @@ proc gdk_keyval_to_unicode*(keyval: uint32): uint32
 
 {.pop.}
 
-{.push importc, header: "<drm/drm_fourcc.h>".}
-let
-  DRM_FORMAT_ABGR8888*: uint32
-  DRM_FORMAT_MOD_LINEAR*: uint64
-{.pop.}
-
 {.push header: "<adwaita.h>".}
 
 type
@@ -316,6 +310,10 @@ proc gdk_dmabuf_texture_builder_set_modifier*(
   builder: ptr GdkDmabufTextureBuilder, modifier: uint64
 )
 
+proc gdk_dmabuf_texture_builder_set_n_planes*(
+  builder: ptr GdkDmabufTextureBuilder, count: cuint
+)
+
 proc gdk_dmabuf_texture_builder_set_fd*(
   builder: ptr GdkDmabufTextureBuilder, plane: uint32, fd: int32
 )
@@ -330,7 +328,7 @@ proc gdk_dmabuf_texture_builder_set_offset*(
 
 proc gdk_dmabuf_texture_builder_build*(
   builder: ptr GdkDmabufTextureBuilder,
-  destroy: pointer,
+  destroy: proc(data: pointer) {.cdecl, raises: [].},
   data: pointer,
   error: ptr pointer,
 ): ptr GdkTexture

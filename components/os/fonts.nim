@@ -5,7 +5,7 @@ import std/[options, tables]
 import
   components/impure/fontconfig,
   components/css/types,
-  components/third_party/figdraw/figdraw/common/fonttypes
+  pkg/figdraw/common/fonttypes
 import pkg/[chronicles, shakar, vmath]
 
 logScope:

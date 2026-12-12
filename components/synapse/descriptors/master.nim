@@ -27,9 +27,24 @@ proc frameDrawn*(ctx: Client) =
   ctx.encoder.encode(MasterOp.FrameDrawn)
   ctx.send()
 
-proc useGraphicsFD*(ctx: Client, dma: FileDescriptor) =
+proc useGraphicsFD*(
+    ctx: Client,
+    size: vmath.IVec2,
+    stride: uint32,
+    offset: uint32,
+    fourcc: uint32,
+    modifier: uint64,
+    dma: FileDescriptor,
+    release: FileDescriptor,
+) =
   ctx.encoder.encode(MasterOp.UseGraphicsFD)
+  ctx.encoder.push(size)
+  ctx.encoder.push(stride)
+  ctx.encoder.push(offset)
+  ctx.encoder.push(fourcc)
+  ctx.encoder.push(modifier)
   ctx.encoder.push(dma)
+  ctx.encoder.push(release)
   ctx.send()
 
 proc targetResized*(ctx: Client, renderSize: vmath.IVec2, stride: uint32) =
@@ -92,7 +107,13 @@ type
   FrameDrawnParams* = object
 
   UseGraphicsFDParams* = object
+    size*: vmath.IVec2
+    stride*: uint32
+    offset*: uint32
+    fourcc*: uint32
+    modifier*: uint64
     dma*: FileDescriptor
+    release*: FileDescriptor
 
   TargetResizedParams* = object
     renderSize*: vmath.IVec2
@@ -137,16 +158,56 @@ proc params*[T: object](msg: Message[MasterOp], _: typedesc[T]): Result[T, strin
       return err(&"FrameDrawn: Argument count mismatch")
 
   when T is UseGraphicsFDParams:
-    # argc [high]: 0; argc [low]: 0
+    # argc [high]: 5; argc [low]: 5
 
-    if msg.argc > 0'u8 or msg.argc < 0'u8:
+    if msg.argc > 5'u8 or msg.argc < 5'u8:
       return err(&"UseGraphicsFD: Argument count mismatch")
 
+    let sizeOpt = msg.argument(0, vmath.IVec2)
+    if !sizeOpt:
+      return
+        err("UseGraphicsFD: Missing non-optional argument 'size' (IVec2) at position 0")
+    else:
+      params.size = &sizeOpt
+    let strideOpt = msg.argument(1, uint32)
+    if !strideOpt:
+      return err(
+        "UseGraphicsFD: Missing non-optional argument 'stride' (Uint32) at position 1"
+      )
+    else:
+      params.stride = &strideOpt
+    let offsetOpt = msg.argument(2, uint32)
+    if !offsetOpt:
+      return err(
+        "UseGraphicsFD: Missing non-optional argument 'offset' (Uint32) at position 2"
+      )
+    else:
+      params.offset = &offsetOpt
+    let fourccOpt = msg.argument(3, uint32)
+    if !fourccOpt:
+      return err(
+        "UseGraphicsFD: Missing non-optional argument 'fourcc' (Uint32) at position 3"
+      )
+    else:
+      params.fourcc = &fourccOpt
+    let modifierOpt = msg.argument(4, uint64)
+    if !modifierOpt:
+      return err(
+        "UseGraphicsFD: Missing non-optional argument 'modifier' (Uint64) at position 4"
+      )
+    else:
+      params.modifier = &modifierOpt
     let dmaOpt = msg.fd(0)
     if !dmaOpt:
       return
         err(&"UseGraphicsFD: Missing non-optional file descriptor 'dma' at position 0")
     params.dma = &dmaOpt
+    let releaseOpt = msg.fd(1)
+    if !releaseOpt:
+      return err(
+        &"UseGraphicsFD: Missing non-optional file descriptor 'release' at position 1"
+      )
+    params.release = &releaseOpt
 
   when T is TargetResizedParams:
     # argc [high]: 2; argc [low]: 2
