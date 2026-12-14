@@ -55,7 +55,7 @@ func reset*(decoder: Decoder) =
   decoder.buffer.setLen(0)
 
 func fd*(msg: Message, index: uint8): Option[FileDescriptor] =
-  if cast[uint8](msg.fds.len) < index:
+  if int(index) >= msg.fds.len:
     return none(FileDescriptor)
 
   some(cast[FileDescriptor](msg.fds[index]))

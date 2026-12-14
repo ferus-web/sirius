@@ -8,7 +8,7 @@ import
   components/style/types,
   components/os/fonts,
   components/css/types,
-  components/third_party/figdraw/figdraw/common/fonttypes
+  pkg/figdraw/common/fonttypes
 
 type
   DisplayMode* {.pure, size: sizeof(uint8).} = enum

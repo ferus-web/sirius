@@ -12,9 +12,17 @@ installNeo() {
   mkdir -p tools/bin
 
   cd tools/neo/
-  nimble install --depsOnly
-  nim c $NIMFLAGS --out:../bin/neo src/neo.nim 
+  nimble install --depsOnly || return
+  nim c $NIMFLAGS --out:../bin/neo-real src/neo.nim || return
+
+  cat > ../bin/neo <<'EOF'
+#!/usr/bin/env bash
+# Neo strips executable bits in its dependency cache before checking out tags.
+export GIT_CONFIG_PARAMETERS="${GIT_CONFIG_PARAMETERS:+$GIT_CONFIG_PARAMETERS }'core.fileMode=false'"
+exec "$(dirname -- "$0")/neo-real" "$@"
+EOF
+  chmod +x ../bin/neo
 }
 
-fetchSubmodules
+fetchSubmodules || exit
 installNeo

@@ -1,7 +1,7 @@
 ## Core wire types for IPC
 ##
 ## Copyright (C) 2026 Trayambak Rai (xtrayambak@disroot.org)
-import std/[hashes, options]
+import std/options
 import components/os/event_loop
 import pkg/url
 
@@ -35,6 +35,7 @@ type
   ProcessObj = object
     trig*: Trigger
     kind*: ProcessKind
+    spawnId*: uint64
 
     when nix.SupportsPidfd:
       id*: Option[nix.Pidfd]
@@ -62,6 +63,7 @@ type
   MasterObj = object
     tabs*: seq[Tab]
     zygote*: Process
+    nextSpawnId*: uint64
 
     encoder*: Encoder
     decoder*: Decoder
@@ -74,9 +76,6 @@ type
     buffer*: string
 
     fds*: seq[int32]
-
-func hash*(process: Process): Hash =
-  hash((process.trig.fd, process.kind))
 
 func `$`*(fd: FileDescriptor): string {.raises: [].} =
   $cast[int32](fd)

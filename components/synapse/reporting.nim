@@ -31,18 +31,13 @@ template reportBadMessage*(
     warn "Failed to unregister malfunctioning process's trigger from event loop!",
       why = res.error()
 
-  when defined(linux):
-    # 3. Close its IPC channel file descriptor.
-    discard posix.close(process.trig.fd)
-
   when nix.SupportsPidfd:
-    # 4. Now, send the process a kill signal.
     if *process.id:
       discard nix.pidfd_send_signal(&process.id, posix.SIGKILL, nil, 0'u32)
-      discard posix.close(cast[int32](&process.id))
     else:
-      # Even if we cannot kill the process, atleast we ensure we can't just accidentally talk to it again.
       warn "Cannot kill process, cannot find its associated PID. Wonderful."
+
+  process.closeChannel()
 
   # Also, interrupt control flow.
   return

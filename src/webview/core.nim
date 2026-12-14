@@ -14,6 +14,14 @@ import ../webview/[zygote], ./[types]
 logScope:
   topics = "webview/core"
 
+proc releaseGraphicsFrame*(view: WebView) =
+  ## Release the received frame after the consumer finishes reading it.
+  if view.bufferFd >= 0:
+    discard posix.close(view.bufferFd)
+    discard posix.close(view.bufferReleaseFd)
+    view.bufferFd = -1
+    view.bufferReleaseFd = -1
+
 proc attachPollingForTab(view: WebView, id: TabID) =
   let rendererTrigger = (&view.master.tabs[cast[uint32](id)].renderer()).trig
 
@@ -71,16 +79,26 @@ proc clipboardReadNack*(view: WebView, id: TabID, promiseId: uint32) =
   view.master.clipboardReadNack(cast[uint32](id), promiseId)
 
 proc exit*(view: WebView, id: TabID) =
+  let process = &view.master.tabs[uint32(id)].renderer()
+  if process.trig.fd < 0:
+    return
+
+  if uint32(view.bufferTab) == uint32(id):
+    view.releaseGraphicsFrame()
   view.master.exit(cast[uint32](id))
-  discard view.loop.unregister((&view.master.tabs[cast[uint32](id)].renderer()).trig)
+  discard view.loop.unregister(process.trig)
+  process.closeChannel()
 
 {.pop.}
 
 proc cleanupDeadProcess(view: WebView, tab: TabID, process: Process) =
   discard view.loop.unregister(process.trig)
+  if uint32(view.bufferTab) == uint32(tab):
+    view.releaseGraphicsFrame()
 
   if view.callbacks.onProcessFault != nil:
     view.callbacks.onProcessFault(view, tab, process)
+  process.closeChannel()
 
 proc handleZygoteIPCMessage(view: WebView, event: Event) =
   let msgOpt = view.master.blockForMessage(MasterOp, fd = some(event.trigger.fd))
@@ -112,9 +130,12 @@ proc handleZygoteIPCMessage(view: WebView, event: Event) =
     for tab in view.master.tabs:
       for procs in tab.processes:
         when defined(linux):
-          if cast[uint64](hash(procs)) == params.identifier:
+          if procs.spawnId == params.identifier:
             found = true
-            procs.id = some(cast[nix.Pidfd](params.pidfd))
+            if procs.trig.fd < 0:
+              discard posix.close(int32(params.pidfd))
+            else:
+              procs.id = some(cast[nix.Pidfd](params.pidfd))
             break
         else:
           {.error: "Implement ProcessSpawned PID association for your platform".}
@@ -128,6 +149,9 @@ proc handleZygoteIPCMessage(view: WebView, event: Event) =
 
 proc handleIPCMessage(view: WebView, event: Event) =
   privateAccess(WebView)
+
+  if event.trigger.fd < 0:
+    return
 
   if event.trigger == view.master.zygote.trig:
     # This is a message from the Zygote.
@@ -189,22 +213,21 @@ proc handleIPCMessage(view: WebView, event: Event) =
       )
   of MasterOp.UseGraphicsFD:
     let paramsOpt = msg.params(UseGraphicsFDParams)
-    if !paramsOpt:
-      view.master.reportBadMessage(view.loop, process, paramsOpt.error())
+    if !paramsOpt or msg.fds.len != 2:
+      for fd in msg.fds:
+        discard posix.close(fd)
+      view.master.reportBadMessage(view.loop, process, "Malformed graphics frame")
 
-    let
-      params = &paramsOpt
-      dmaFd = params.dma
-
-    if cast[int32](dmaFd) < 0:
-      warn "Renderer returned invalid graphics buffer fd", tab = tab, fd = dmaFd
-      return
-
-    if view.bufferFd >= 0'i32:
-      discard posix.close(view.bufferFd)
-
-    # debugEcho "tab " & $tab & " uses buffer " & $dmaFd
-    view.bufferFd = cast[int32](dmaFd)
+    let params = &paramsOpt
+    view.releaseGraphicsFrame()
+    view.bufferFd = int32(params.dma)
+    view.bufferReleaseFd = int32(params.release)
+    view.bufferTab = tabId
+    view.bufferSize = params.size
+    view.bufferStride = params.stride
+    view.bufferOffset = params.offset
+    view.bufferFourcc = params.fourcc
+    view.bufferModifier = params.modifier
     if view.callbacks.onReconstruct != nil:
       view.callbacks.onReconstruct(view, tabId)
   of MasterOp.AlertMessage:
@@ -297,4 +320,4 @@ proc initWebView*(opts: WebViewOpts): WebView =
   assert(*register(&loop, master.zygote.trig, {EventMode.Input}))
     # TODO: Maybe we can handle hangups too, if the zygote ever somehow crashes.
 
-  WebView(master: master, loop: &loop, bufferFd: -1'i32, opts: opts)
+  WebView(master: master, loop: &loop, bufferFd: -1, bufferReleaseFd: -1, opts: opts)

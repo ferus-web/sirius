@@ -1,9 +1,9 @@
 import std/[monotimes, deques, tables]
-import pkg/[pixie, vmath], components/third_party/figdraw/figdraw/[figrender, fignodes]
+import pkg/[pixie, vmath], pkg/figdraw/[figrender, fignodes]
 import components/layout/[output_manager, types], components/os/fonts
 
 type RenderingContext* = ref object
-  fig*: figrender.FigRenderer[int32]
+  fig*: FigRenderer[NoRendererBackendState]
   renderSize*: vmath.Vec2
   tree*: LayoutNode
 

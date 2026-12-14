@@ -1,13 +1,12 @@
 ## Painter implementation
 ##
 ## Copyright (C) 2026 Trayambak Rai (xtrayambak@disroot.org)
-import std/[hashes, deques, importutils, monotimes, tables, times, options]
+import std/[hashes, deques, monotimes, tables, times, options]
 import
   pkg/[pixie, shakar, vmath],
-  components/third_party/figdraw/figdraw/[commons, fignodes, figrender],
-  components/third_party/figdraw/figdraw/common/fonttypes,
-  components/third_party/figdraw/figdraw/utils/drawutils,
-  components/third_party/figdraw/figdraw/vulkan/vulkan_context
+  pkg/figdraw/[commons, fignodes, figrender],
+  pkg/figdraw/common/fonttypes,
+  pkg/figdraw/utils/drawutils
 import
   components/css/types,
   components/gfx/types,
@@ -15,8 +14,6 @@ import
   components/dom/tags,
   components/os/fonts,
   components/html/form/types
-
-privateAccess(VulkanContext)
 
 proc textLayout(
     box: Rect,
@@ -228,8 +225,8 @@ proc buildFigNodes*(ctx: RenderingContext, node: LayoutNode, parentIdx: FigIdx) 
   of DisplayMode.Anonymous:
     for run in node.textRuns:
       var arrangement = run.arrangement
-      for i, _ in arrangement.spanColors:
-        arrangement.spanColors[i] = fill(node.color)
+      for color in arrangement.edit().spanColors.mitems:
+        color = fill(node.color)
 
       let
         runPosX = posX + run.pos.x
@@ -314,13 +311,8 @@ proc invalidate*(ctx: RenderingContext) =
 func reuploadImage*(ctx: RenderingContext, name: string) =
   ctx.imageReuploadQueue.addLast(name)
 
-proc presentDisplayList(ctx: RenderingContext) =
-  ctx.fig.renderFrame(
-    nodes = ctx.displayList, frameSize = vec2(ctx.renderSize), clearMain = true
-  )
-
 proc buildDisplayList(ctx: RenderingContext) =
-  ctx.displayList = Renders()
+  ctx.displayList = newRenders()
   if ctx.tree == nil:
     # HACK: If the tree isn't present yet, just draw a white background.
     ctx.rootNode = ctx.displayList.addRoot(
@@ -363,30 +355,27 @@ proc buildDisplayList(ctx: RenderingContext) =
   # draw(ctx, ctx.tree)
 
 proc drawTree*(ctx: RenderingContext) =
-  let lastAtlasSize = VulkanContext(ctx.fig.ctx).atlasSize
+  let atlasGeneration = ctx.fig.atlasGeneration()
   let currTime = getMonoTime()
-
   let delta = float32(inMilliseconds(currTime - ctx.lastRender)) / 100'f32
-  if ctx.scrollVelocity > 0'f32:
-    ctx.scrollVelocity = max(0'f32, ctx.scrollVelocity - delta)
-  elif ctx.scrollVelocity < 0'f32:
-    ctx.scrollVelocity = min(0'f32, ctx.scrollVelocity + delta)
-
-  ctx.viewerPosition.y += -ctx.scrollVelocity
+  let velocity =
+    if ctx.scrollVelocity > 0'f32:
+      max(0'f32, ctx.scrollVelocity - delta)
+    else:
+      min(0'f32, ctx.scrollVelocity + delta)
+  let position = ctx.viewerPosition - vec2(0, velocity)
 
   if ctx.displayList == nil:
     buildDisplayList(ctx)
 
   ctx.displayList.layers[ZLevel(0)].nodes[cast[int16](ctx.transformNode)].transform.translation =
-    ctx.viewerPosition
+    position
+  ctx.fig.renderFrame(nodes = ctx.displayList, frameSize = ctx.renderSize)
 
-  let vk = VulkanContext(ctx.fig.ctx)
-  vk.beginFrame(frameSize = ctx.renderSize)
-  presentDisplayList(ctx)
-  vk.endFrame()
-
-  if lastAtlasSize != vk.atlasSize:
+  if atlasGeneration != ctx.fig.atlasGeneration() and ctx.imageCache != nil:
     for name, _ in ctx.imageCache:
       ctx.reuploadImage(name)
 
+  ctx.scrollVelocity = velocity
+  ctx.viewerPosition = position
   ctx.lastRender = currTime

@@ -61,13 +61,23 @@ proc send*(master: Master, process: Process): Result[void, string] =
 
 {.pop.}
 
+proc closeChannel*(process: Process) =
+  if process.trig.fd >= 0:
+    discard posix.close(process.trig.fd)
+    process.trig.fd = -1
+  when nix.SupportsPidfd:
+    if process.id.isSome:
+      discard posix.close(int32(&process.id))
+      process.id = none(nix.Pidfd)
+
 proc spawn*(master: Master, tab: uint32, kind: static ProcessKind, socks: SocketPair) =
   static:
     assert(kind != ProcessKind.Zygote, "Use `spawnZygote()`, not this!")
 
   let
     ourFd = socks.ours()
-    process = Process(trig: ipc(ourFd), kind: kind)
+    process = Process(trig: ipc(ourFd), kind: kind, spawnId: master.nextSpawnId)
+  inc master.nextSpawnId
 
   # Spawn
   # Argument 1: ProcessKind
@@ -76,7 +86,7 @@ proc spawn*(master: Master, tab: uint32, kind: static ProcessKind, socks: Socket
   master.encoder.encode(ZygoteOp.Spawn)
   master.encoder.push(kind)
   master.encoder.push(FileDescriptor(socks.theirs()))
-  master.encoder.push(hash(process))
+  master.encoder.push(process.spawnId)
 
   assert *master.send(master.zygote.trig.fd)
 

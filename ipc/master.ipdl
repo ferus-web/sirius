@@ -1,7 +1,13 @@
 (op FrameDrawn)
 
 (op UseGraphicsFD
+  (@IVec2 size)
+  (@u32 stride)
+  (@u32 offset)
+  (@u32 fourcc)
+  (@u64 modifier)
   (@fd dma)
+  (@fd release)
 )
 
 (op TargetResized
