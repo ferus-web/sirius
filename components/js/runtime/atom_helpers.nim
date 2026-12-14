@@ -2,6 +2,9 @@
 
 import std/[options, tables]
 import components/js/runtime/vm/atom, components/js/runtime/vm/heap/manager
+import pkg/results
+
+# TODO: Stop using exceptions here.
 
 type Hidden*[T: ref object | ptr object] = distinct T
   ## Hidden state that you do not wish for JavaScript code to access.
@@ -23,7 +26,12 @@ func isNumber*(atom: JSValue): bool =
 func isBigInt*(atom: JSValue): bool =
   atom.kind == BigInteger
 
-proc `[]=`*(atom: JSValue, name: string, value: sink JSValue) =
+proc defineOwnProperty*(
+    atom: JSValue,
+    name: string,
+    value: sink JSValue,
+    writable, enumerable, configurable: bool,
+) =
   if atom.kind != Object:
     raise newException(ValueError, $atom.kind & " does not have field access methods")
 
@@ -37,6 +45,27 @@ proc `[]=`*(atom: JSValue, name: string, value: sink JSValue) =
     raise newException(
       ValueError, "Cannot set field on property '" & name & "' as it is an accessor."
     )
+
+proc `[]=`*(atom: JSValue, name: string, value: sink JSValue) =
+  atom.defineOwnProperty(
+    name, value, writable = false, enumerable = false, configurable = false
+  )
+
+proc deleteProperty*(value: JSValue, name: string): Result[void, string] =
+  if value.kind != Object:
+    return err("Not an Object")
+
+  if not value.objFields.contains(name):
+    return ok() # NOTE: Should this error-out?
+
+  let property = value.objFields[name]
+  if not property.isAccessor:
+    # TODO: Ideally, we should remove it entirely. But that'd require a lot more housekeeping and rearranging the indices ahead. Do so later.
+    discard
+
+  value.objFields.del(name)
+
+  ok()
 
 proc getSimpleProperty*(atom: JSValue, name: string): JSValue =
   ## Simple property access, doesn't resolve getter/setters
