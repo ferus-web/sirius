@@ -1,37 +1,44 @@
 ## Array type implementation
 ##
 ## Copyright (C) 2026 Trayambak Rai (xtrayambak@disroot.org)
-import std/[options, math]
+import std/[options, math, strformat]
 import
   components/js/runtime/[arguments, atom_helpers, types, wrapping, bridge, construction],
   components/js/stdlib/errors
-import components/js/runtime/abstract/[coercion, equating]
+import components/js/runtime/abstract/[coercion, equating, properties]
 import pkg/shakar
 import components/js/runtime/vm/atom
 
 type JSArray* = object
-  internal*: Hidden[JSValue]
-  length*: uint32 # TODO: probably should use u64
 
-proc ArrayCreate*(rt: Runtime, size: uint32): JSValue =
-  let arrObj = rt.createObjFromType(JSArray)
-  let internal = sequence(rt, newSeq[JSValue](size))
-  for i in 0 ..< size:
-    internal.sequence[i] = undefined(rt)
+proc ArrayCreate*[T = JSArray](
+    rt: Runtime, length: uint64, proto: typedesc[T] = JSArray
+): JSValue =
+  ## 10.4.2.2 ArrayCreate ( length [ , proto ] )
 
-  arrObj.setHiddenField("internal", internal)
-  arrObj["length"] = rt.wrap(size)
+  # 1. If length > 2****32 - 1, throw a RangeError exception.
+  if length > cast[uint64](uint32.high):
+    rt.rangeError(&"Cannot create Array of size {length}")
+    return nil
 
-  arrObj
-  # JSArray(internal: hidden(sequence(rt, newSeq[MAtom](size))), length: size)
+  # 2. If proto is not present, set proto to %Array.prototype%.
+  # 3. Let A be MakeBasicObject(« [[Prototype]], [[Extensible]] »).
+  # 4. Set A.[[Prototype]] to proto.
+  # TODO: 5. Set A.[[DefineOwnProperty]] as specified in 10.4.2.1.
+  let arr = rt.createObjFromType(proto)
+
+  # 6. Perform ! OrdinaryDefineOwnProperty(A, "length", PropertyDescriptor { [[Value]]: 𝔽(length), [[Writable]]: true, [[Enumerable]]: false, [[Configurable]]: false }).
+  # TODO: Not compliant.
+  arr["length"] = rt.wrap(cast[uint32](length))
+
+  # 7. Return A.
+  arr
 
 proc CreateArrayFromList*(rt: Runtime, list: seq[JSValue]): JSValue =
   ## https://262.ecma-international.org/17.0/index.html#sec-createarrayfromlist
 
   # 1. Let array be ! ArrayCreate(0).
-  let
-    arr = ArrayCreate(rt, 0'u32)
-    internal = &arr.getHiddenField("internal")
+  let arr = ArrayCreate(rt, 0'u32, JSArray)
 
   # 2. Let n be 0.
   var n = 0'u32
@@ -39,8 +46,7 @@ proc CreateArrayFromList*(rt: Runtime, list: seq[JSValue]): JSValue =
   # 3. For each element e of elements, do
   for e in list:
     # a. Perform ! CreateDataPropertyOrThrow(array, ! ToString(𝔽(n)), e).
-    # TODO: CreateDataPropertyOrThrow
-    internal.sequence[n] = e
+    CreateDataPropertyOrThrow(rt, arr, $n, e)
 
     # b. Set n to n + 1.
     inc n
@@ -48,15 +54,12 @@ proc CreateArrayFromList*(rt: Runtime, list: seq[JSValue]): JSValue =
   # 4. Return array.
   arr
 
-proc getInternalSeq(arr: JSValue): JSValue =
-  &getHiddenField(arr, "internal")
-
 proc indexArray*(rt: Runtime, arr: JSValue, index: uint32): JSValue =
   let length = uint32(rt.ToNumber(arr.getSimpleProperty("length")))
   if index >= length:
     return undefined(rt)
 
-  getInternalSeq(arr).sequence[index]
+  arr.getSimpleProperty $index
 
 proc LengthOfArrayLike*(rt: Runtime, obj: JSValue): uint32 =
   ## 7.3.18 LengthOfArrayLike ( obj )
@@ -81,23 +84,21 @@ proc generateBindings*(runtime: Runtime) =
 
       if numberOfArgs == 0:
         # 4. If numberOfArgs = 0, return ! ArrayCreate(0, proto).
-        ret ArrayCreate(runtime, 0)
+        ret ArrayCreate(runtime, 0, JSArray)
       elif numberOfArgs == 1:
         # 5. If numberOfArgs = 1, then
         # a. Let len be values[0].
         let size = &runtime.argument(1, required = true)
 
         # b. Let array be ! ArrayCreate(0, proto).
-        var arr = ArrayCreate(runtime, 0)
-        let internal = &getHiddenField(arr, "internal")
+        let arr = ArrayCreate(runtime, 0, JSArray)
 
         var intLen: uint32
 
         # c. If len is not a Number, then
-        # TODO: Non-compliant.
         if size.kind notin {Integer, Float}:
           # i. Perform ! CreateDataPropertyOrThrow(array, "0", len).
-          internal.sequence[0] = size
+          CreateDataPropertyOrThrow(runtime, arr, "0", size)
 
           # ii. Let intLen be 1𝔽.
           intLen = 1'u32
@@ -113,7 +114,7 @@ proc generateBindings*(runtime: Runtime) =
         # e. Perform ! Set(array, "length", intLen, true).
         arr["length"] = intLen
         for i in 0 ..< intLen:
-          internal.sequence &= undefined(runtime)
+          CreateDataPropertyOrThrow(runtime, arr, $i, undefined(runtime))
 
         # f. Return array.
         ret arr
@@ -122,22 +123,21 @@ proc generateBindings*(runtime: Runtime) =
       assert(numberOfArgs >= 2)
 
       # 7. Let array be ? ArrayCreate(numberOfArgs, proto).
-      let arr = ArrayCreate(runtime, numberOfArgs)
-      let internal = &getHiddenField(arr, "internal")
+      let arr = ArrayCreate(runtime, numberOfArgs, JSArray)
 
       # 8. Let k be 0.
       var k: uint32
 
       # 9. Repeat, while k < numberOfArgs,
       while k < numberOfArgs:
-        # TODO: Make this compliant.
         # a. Let Pk be ! ToString(𝔽(k)).
+        let Pk = $k
 
         # b. Let itemK be values[k].
         let itemK = &runtime.argument(cast[uint8](k + 1))
 
         # c. Perform ! CreateDataPropertyOrThrow(array, Pk, itemK).
-        internal.sequence[k] = itemK
+        CreateDataPropertyOrThrow(runtime, arr, Pk, itemK)
 
         # d. Set k to k + 1.
         inc k
@@ -229,15 +229,12 @@ proc generateBindings*(runtime: Runtime) =
         runtime.typeError("Cannot push more items into Array")
         return
 
-      let internal = &getHiddenField(obj, "internal")
-
       # 5. For each element E of items, do
       for i in 1 .. runtime.argumentCount:
         let elem = &runtime.argument(i, required = true)
 
         # a. Perform ? Set(O, ! ToString(𝔽(len)), E, true).
-        internal.sequence.setLen(length + cast[uint64](i))
-        internal.sequence[length] = elem
+        obj[$length] = elem
 
         # b. Set len to len + 1.
         inc length
@@ -276,15 +273,15 @@ proc generateBindings*(runtime: Runtime) =
       # 5. Let newLen be 𝔽(len - 1).
       let newLen = length - 1
 
-      let internal = getInternalSeq(obj)
-
       # 6. Let index be ! ToString(newLen).
+      let index = $newLen
+
       # 7. Let element be ? Get(O, index).
-      let element = internal.sequence[newLen]
+      let element = runtime.indexArray(obj, newLen)
+        # TODO: Make `indexArray()` accept strings
 
       # 8. Perform ? DeletePropertyOrThrow(O, index).
-      # TODO: Not compliant yet.
-      internal.sequence.delete(newLen)
+      DeletePropertyOrThrow(runtime, obj, index)
 
       # 9. Perform ? Set(O, "length", newLen, true).
       obj["length"] = runtime.wrap(newLen)
