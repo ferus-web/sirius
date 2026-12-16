@@ -107,18 +107,16 @@ proc run*(runtime: Runtime) {.gcsafe.} =
     echo runtime.ir.emit()
     # quit(0)
 
-  # We have to attach an "equation hook" since the VM itself has no way
-  # of equating values in a standards-compliant way.
-  runtime.vm.equationHook = proc(a, b: JSValue): bool {.gcsafe.} =
+  runtime.vm.intrinsics.equate = proc(a, b: JSValue): bool {.gcsafe.} =
     runtime.isLooselyEqual(a, b)
 
-  runtime.vm.typeErrorHook = proc(message: string) {.gcsafe.} =
+  runtime.vm.intrinsics.typeError = proc(message: string) {.gcsafe.} =
     runtime.typeError(message)
 
-  runtime.vm.referenceErrorHook = proc(binding: string) {.gcsafe.} =
+  runtime.vm.intrinsics.referenceError = proc(binding: string) {.gcsafe.} =
     runtime.referenceError('\'' & binding & "' is not defined")
 
-  runtime.vm.addOpImpl = proc(a, b: JSValue): JSValue {.gcsafe.} =
+  runtime.vm.intrinsics.addAtoms = proc(a, b: JSValue): JSValue {.gcsafe.} =
     newJSString(runtime, runtime.ToString(a) & runtime.ToString(b))
 
   runtime.vm[].feed(runtime.ir.modules)
