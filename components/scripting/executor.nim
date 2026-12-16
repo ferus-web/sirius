@@ -19,7 +19,8 @@ import
   components/scripting/websocket/[close_event, websocket],
   components/scripting/clipboard/[clipboard],
   components/scripting/embedding,
-  components/scripting/xhr/[request_upload, request]
+  components/scripting/xhr/[request_upload, request],
+  components/scripting/file_api/[blob]
 
 when defined(unix):
   import components/impure/nix
@@ -90,6 +91,8 @@ proc registerWebBindings(
 
   request_upload.generateBindings(elem.script.rt)
   request.generateBindings(elem.script.rt, doc)
+
+  blob.generateBindings(elem.script.rt)
 
   if embeddingOpts.enabled:
     embedding.generateBindings(elem.script.rt, callbacks.embedding)

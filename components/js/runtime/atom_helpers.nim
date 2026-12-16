@@ -1,4 +1,6 @@
-## Atom functions
+## Atom (JSValue) functions and helper routines
+##
+## Copyright (C) 2024-2026 Trayambak Rai (xtrayambak@disroot.org)
 
 import std/[options, tables]
 import components/js/runtime/vm/atom, components/js/runtime/vm/heap/manager
