@@ -106,7 +106,7 @@ proc generateBindings*(runtime: Runtime) =
 
       let source = &ensureMove(osource)
 
-      if not runtime.isA(source, JSString):
+      if not source.isA(JSString):
         runtime.typeError(
           "URL constructor: " & runtime.ToString(source) & " is not a valid URL."
         )

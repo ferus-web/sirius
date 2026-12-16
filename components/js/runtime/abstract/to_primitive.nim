@@ -36,7 +36,7 @@ proc OrdinaryToPrimitive*(
     let res = runtime.getReturnValue()
 
     # ii. If result is not an Object, return result.
-    if (&res).kind != Object or runtime.isA(&res, JSString):
+    if (&res).kind != Object or isA(&res, JSString):
       return &res
 
   # 4. Throw a TypeError exception.

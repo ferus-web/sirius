@@ -18,8 +18,9 @@ proc generateStdIR*(runtime: Runtime) =
       # 24.2.1.1 Set ( [ iterable ] )
       # FIXME: Non-compliant.
 
-      var set = runtime.createObjFromType(JSSet)
-      set.tag("internal", sequence(runtime, @[]))
+      let set = runtime.createObjFromType(JSSet)
+      # FIXME: JSArray
+      # set.tag("internal", sequence(runtime, @[]))
       ret set
     ,
   )
@@ -44,7 +45,9 @@ proc generateStdIR*(runtime: Runtime) =
       var value = &runtime.argument(1)
 
       # 1. Let S be the this value.
-      var setVal = &(&setAtom.tagged("internal")).getSequence()
+
+      # FIXME: JSArray
+      #[ var setVal = &(&setAtom.tagged("internal")).getSequence()
 
       # 2. Perform ? RequireInternalSlot(S, [[SetData]]).
       runtime.RequireInternalSlot(setAtom, JSSet)
@@ -62,7 +65,7 @@ proc generateStdIR*(runtime: Runtime) =
 
       # 5. Append value to S.[[SetData]].
       setVal.add(value)
-      setAtom.tag("internal", sequence(runtime, setVal))
+      setAtom.tag("internal", sequence(runtime, setVal)) ]#
 
       # 6. Return S.
       ret setAtom
@@ -81,15 +84,15 @@ proc generateStdIR*(runtime: Runtime) =
       # 2. Perform ? RequireInternalSlot(S, [[SetData]])
       runtime.RequireInternalSlot(setAtom, JSSet)
 
-      var setVal = &(&setAtom.tagged("internal")).getSequence()
+      #[ var setVal = &(&setAtom.tagged("internal")).getSequence()
 
       # 3. Let count be 0.
       # 4. For each element e of S.[[SetData]], do
       # a. If e is not empty, set count to count + 1.
-      let count = setVal.len
+      let count = setVal.len ]#
 
       # 5. Return 𝔽(count).
-      ret count
+      ret 0 # FIXME: JSArray
     ,
   )
 
@@ -107,7 +110,8 @@ proc generateStdIR*(runtime: Runtime) =
       let value = &runtime.argument(1)
 
       # 4. For each element e of S.[[SetData]], do
-      var data = &(&setAtom.tagged("internal")).getSequence()
+      # FIXME: JSArray
+      #[ var data = &(&setAtom.tagged("internal")).getSequence()
 
       var index = -1
       for i, elem in data:
@@ -125,7 +129,7 @@ proc generateStdIR*(runtime: Runtime) =
         setAtom.tag("internal", sequence(runtime, move(data)))
 
         # ii. Return true.
-        ret true
+        ret true ]#
 
       ret false
     ,
@@ -145,13 +149,14 @@ proc generateStdIR*(runtime: Runtime) =
       let value = &runtime.argument(1)
 
       # 4. For each element e of S.[[SetData]], do
-      let data = &(&setAtom.tagged("internal")).getSequence()
+      # FIXME: JSArray
+      #[ let data = &(&setAtom.tagged("internal")).getSequence()
 
       for i, _ in data:
         # i. If e is not empty and SameValue(e, value) is true, return true.
         # FIXME: Non-compliant.
         if isStrictlyEqual(runtime, data[i], value):
-          ret true
+          ret true ]#
 
       # 5. Return false.
       ret false
@@ -170,7 +175,8 @@ proc generateStdIR*(runtime: Runtime) =
 
       # 3. For each element e of S.[[SetData]], do
       # a. Replace the element of S.[[SetData]] whose value is e with an element whose value is empty.
-      setAtom.tag("internal", sequence(runtime, newSeq[JSValue](0)))
+      # FIXME: JSArray
+      # setAtom.tag("internal", sequence(runtime, newSeq[JSValue](0)))
 
       # 4. Return undefined.
       ret undefined(runtime)

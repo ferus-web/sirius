@@ -23,7 +23,7 @@ proc generateDescribeFnCode*(runtime: Runtime) =
         )
         return
 
-      var val = runtime.vm.stack[argument].addr
+      var val = runtime.vm.stack[argument]
 
       stdout.styledWriteLine(
         styleBright,
@@ -35,11 +35,11 @@ proc generateDescribeFnCode*(runtime: Runtime) =
         resetStyle,
       )
       stdout.styledWriteLine(
-        styleBright, "Kind", resetStyle, ": ", fgGreen, $val[].kind, resetStyle
+        styleBright, "Kind", resetStyle, ": ", fgGreen, $val.kind, resetStyle
       )
 
       stdout.styledWrite(styleBright, "Description", resetStyle, ": ", fgGreen)
-      case val[].kind
+      case val.kind
       of String:
         stdout.write "Unboxed string (atom String)\n"
       of Integer:
@@ -47,7 +47,7 @@ proc generateDescribeFnCode*(runtime: Runtime) =
       of Float:
         stdout.write "Unboxed number (atom Float64)\n"
       else:
-        if runtime.isA(val[], JSString):
+        if val.isA(JSString):
           echo "Boxed string (JSString)"
         else:
           stdout.write "N/A\n"

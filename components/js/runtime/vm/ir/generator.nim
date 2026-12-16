@@ -200,7 +200,7 @@ proc call*(
   ## **See also:**
   ## * `passArgument proc<#passArgument, IRGenerator, uint>` for actually passing arguments to a function.
   ## * `resetArgs proc<#resetArgs, IRGenerator>` for resetting the list of arguments passed to a function.
-  gen.addOp(IROperation(opCode: Call, arguments: @[stackIdent function] & arguments))
+  gen.addOp(IROperation(opCode: Call, arguments: @[stackStr function] & arguments))
 
 proc loadObject*(gen: var IRGenerator, position: uint): uint {.inline, discardable.} =
   ## Load an object into memory.

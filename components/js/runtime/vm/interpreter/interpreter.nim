@@ -295,14 +295,14 @@ proc appendAtom*(interpreter: var Interpreter, src, dest: int) {.inline, cdecl.}
     var asAtom = str(interpreter.heapManager, str1 & str2)
 
     interpreter.addAtom(asAtom, src)
-  of Sequence:
-    let
+  of Object:
+    assert off
+    #[ let
       seq1 = &satom.getSequence()
       seq2 = &datom.getSequence()
 
     var asAtom = sequence(interpreter.heapManager, seq1 & seq2)
-
-    interpreter.addAtom(asAtom, src)
+    interpreter.addAtom(asAtom, src) ]#
   else:
     discard
 
@@ -554,7 +554,11 @@ proc opReturn(interpreter: var Interpreter, op: ptr Operation) =
 
 proc opLoadList(interpreter: var Interpreter, op: ptr Operation) =
   msg "load list"
-  interpreter.addAtom(sequence(interpreter.heapManager, @[]), &op.arguments[0].getInt())
+  # FIXME: JSArray
+  interpreter.addAtom(
+    undefined(interpreter.heapManager), #[sequence(interpreter.heapManager, @[]) ]#
+    &op.arguments[0].getInt(),
+  )
   inc interpreter.currIndex
 
 proc opAddList(interpreter: var Interpreter, op: ptr Operation) =
@@ -570,13 +574,12 @@ proc opAddList(interpreter: var Interpreter, op: ptr Operation) =
 
   var list = &curr
 
-  if list.kind != Sequence:
+  if list.kind != Object:
     inc interpreter.currIndex
     return # TODO: type errors
 
-  list.sequence &= &source
-
-  interpreter.stack[pos] = list
+  # FIXME: JSArray
+  # list.sequence &= &source
   inc interpreter.currIndex
 
 proc opLoadUint(interpreter: var Interpreter, op: ptr Operation) =

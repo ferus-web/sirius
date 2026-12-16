@@ -188,7 +188,7 @@ proc TriggerPromiseReactions*(rt: Runtime, reactions: JSValue, arg: JSValue) =
   ## It enqueues a new Job for each record in reactions.
   ## Each such Job processes the [[Type]] and [[Handler]] of the PromiseReaction Record, and if the [[Handler]] is not empty, calls it passing the given argument.
   ## If the [[Handler]] is empty, the behaviour is determined by the [[Type]].
-  assert(reactions.kind == Sequence)
+  #[ assert(reactions.kind == Sequence)
 
   # 1. For each element reaction of reactions, do
   for reaction in reactions.sequence:
@@ -196,7 +196,9 @@ proc TriggerPromiseReactions*(rt: Runtime, reactions: JSValue, arg: JSValue) =
     let job = NewPromiseReactionJob(rt, reaction, arg)
 
     # b. Perform HostEnqueuePromiseJob(job.[[Job]], job.[[Realm]]).
-    HostEnqueuePromiseJob(rt, job)
+    HostEnqueuePromiseJob(rt, job) ]#
+
+  # FIXME: JSArray
 
   # 2. Return unused.
 
@@ -508,10 +510,13 @@ proc PerformPromiseThen*(
   of PromiseState.Pending:
     # 9. If promise.[[PromiseState]] is pending, then
     # a. Append fulfillReaction to promise.[[PromiseFulfillReactions]].
-    promise.fulfillReactions.sequence &= fulfillReactionObj
+
+    # FIXME: JSArray
+    # promise.fulfillReactions.sequence &= fulfillReactionObj
 
     # b. Append rejectReaction to promise.[[PromiseRejectReactions]].
-    promise.rejectReactions.sequence &= rejectReactionObj
+    # promise.rejectReactions.sequence &= rejectReactionObj
+    discard
   of PromiseState.Fulfilled:
     # 10. Else if promise.[[PromiseState]] is fulfilled, then
     # a. Let value be promise.[[PromiseResult]].
@@ -591,10 +596,11 @@ proc generateBindings*(runtime: Runtime) =
       promise.res = none(JSValue)
 
       # 6. Set promise.[[PromiseFulfillReactions]] to a new empty List.
-      promise.fulfillReactions = sequence(runtime, @[])
+      # FIXME: JSArray
+      # promise.fulfillReactions = sequence(runtime, @[])
 
       # 7. Set promise.[[PromiseRejectReactions]] to a new empty List.
-      promise.rejectReactions = sequence(runtime, @[])
+      # promise.rejectReactions = sequence(runtime, @[])
 
       # 8. Set promise.[[PromiseIsHandled]] to false.
       promise.isHandled = false

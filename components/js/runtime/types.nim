@@ -401,14 +401,14 @@ proc loadIRAtom*(runtime: Runtime, atom: MAtom): uint =
   of Float:
     runtime.ir.loadFloat(runtime.realm.addrIdx, atom)
     return runtime.realm.addrIdx
-  of Sequence:
+  #[ of Sequence:
     runtime.ir.loadList(runtime.realm.addrIdx)
     result = runtime.realm.addrIdx
 
     for item in atom.sequence:
       inc runtime.realm.addrIdx
       let idx = runtime.loadIRAtom(item[])
-      runtime.ir.appendList(result, idx)
+      runtime.ir.appendList(result, idx) ]#
   of Undefined:
     runtime.ir.loadUndefined(runtime.realm.addrIdx)
     return runtime.realm.addrIdx

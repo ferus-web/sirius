@@ -18,7 +18,7 @@ proc ToString*(runtime: Runtime, value: JSValue): string {.gcsafe.} =
     # 3. If argument is undefined, return "undefined".
     return "undefined"
   of Object:
-    if runtime.isA(value, JSString):
+    if value.isA(JSString):
       return value.toNativeString()
 
     # 9. Assert: argument is an Object.
@@ -28,7 +28,7 @@ proc ToString*(runtime: Runtime, value: JSValue): string {.gcsafe.} =
     # 12. Return ? ToString(primValue).
     if primValue != nil:
       return runtime.ToString(primValue)
-  of Null, Ident:
+  of Null:
     return "null" # 4. If argument is null, return "null".
   of Boolean:
     return $(&value.getBool())
@@ -54,18 +54,6 @@ proc ToString*(runtime: Runtime, value: JSValue): string {.gcsafe.} =
       return "-Infinity"
 
     return $value
-  of Sequence:
-    var buffer = "["
-
-    # FIXME: not spec compliant!
-    for i, _ in value.sequence:
-      buffer &= runtime.ToString(value.sequence[i])
-      if i < value.sequence.len - 1:
-        buffer &= ", "
-
-    buffer &= ']'
-
-    return buffer
   of NativeCallable:
     # FIXME: not spec compliant!
     return "function () {\n      [native code]\n}"

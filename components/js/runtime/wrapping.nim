@@ -23,13 +23,14 @@ proc wrap*(runtime: Runtime, val: SomeInteger | string | float | bool): JSValue 
     return floating(runtime.realm.heap, val)
   {.warning[UnreachableCode]: on.}
 
-proc wrap*[T: not JSValue](runtime: Runtime, val: openArray[T]): JSValue =
-  var vec = sequence(runtime.realm.heap, newSeqOfCap[MAtom](val.len - 1))
+proc wrap*[T: not JSValue](rt: Runtime, val: openArray[T]): JSValue =
+  #[ var vec = sequence(runtime.realm.heap, newSeqOfCap[MAtom](val.len - 1))
 
   for v in val:
-    vec.sequence &= runtime.wrap(v)[]
+    vec.sequence &= runtime.wrap(v)[] ]#
 
-  vec
+  # FIXME: JSArray
+  undefined(rt.realm.heap)
 
 proc wrap*[T: ref object | ptr object](runtime: Runtime, hidden: Hidden[T]): JSValue =
   # just store these as 64 bit signed ints
@@ -67,21 +68,27 @@ proc wrap*[T: object | ref object](runtime: Runtime, dest: JSValue, obj: T) =
     else:
       dest[name] = runtime.wrap(field)
 
-proc wrap*(runtime: Runtime, val: seq[JSValue]): JSValue =
-  var atoms = newSeq[JSValue](val.len)
+proc wrap*(rt: Runtime, val: seq[JSValue]): JSValue =
+  #[ var atoms = newSeq[JSValue](val.len)
 
   for i, value in val:
-    atoms[i] = val[i]
+    atoms[i] = val[i] ]#
 
-  sequence(runtime.realm.heap, ensureMove(atoms))
+  # sequence(runtime.realm.heap, ensureMove(atoms))
 
-proc wrap*[T](runtime: Runtime, val: seq[T]): JSValue =
-  var atoms = newSeq[JSValue](val.len)
+  # FIXME: JSArray
+  undefined(rt.realm.heap)
+
+proc wrap*[T](rt: Runtime, val: seq[T]): JSValue =
+  #[ var atoms = newSeq[JSValue](val.len)
 
   for i, value in val:
     atoms[i] = runtime.wrap(value)
 
-  sequence(runtime.realm.heap, ensureMove(atoms))
+  sequence(runtime.realm.heap, ensureMove(atoms)) ]#
+
+  # FIXME: JSArray
+  undefined(rt.realm.heap)
 
 proc wrap*[E: enum](runtime: Runtime, val: E): JSValue =
   runtime.wrap(cast[int64](val))
