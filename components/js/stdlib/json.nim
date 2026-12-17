@@ -19,12 +19,12 @@ proc convertJsonNodeToAtom*(runtime: Runtime, node: JsonNode): JSValue =
   elif node.kind == JBool:
     return boolean(runtime, node.getBool())
   elif node.kind == JArray:
-    #[ var arr = sequence(runtime, @[])
-    for elem in node.getElems():
-      arr.sequence &= convertJsonNodeToAtom(runtime, elem)
+    let arr = runtime.vm.intrinsics.createArray()
 
-    return arr ]#
-    discard # TODO: JSArray
+    for elem in node.getElems():
+      runtime.vm.intrinsics.pushArray(arr, convertJsonNodeToAtom(runtime, elem))
+
+    return arr
   elif node.kind == JFloat:
     return floating(runtime, node.getFloat())
   elif node.kind == JObject:
