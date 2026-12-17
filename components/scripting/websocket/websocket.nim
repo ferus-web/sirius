@@ -125,7 +125,7 @@ proc newJSWebSocket*(
     obj = rt.createObjFromType(JSWebSocket)
     wsTarget = callbacks.createWebSocket(
       (
-        if rt.isA(url, JSString):
+        if url.isA(JSString):
           &tryParseURL(rt.ToString(url)) # TODO: Implement this constructor properly :(
         else:
           rt.toNativeURL(url)
@@ -177,7 +177,7 @@ proc send(
 
   let node = &this.getPrivateObject(WebSocket)
 
-  if not rt.isA(data, JSString):
+  if not data.isA(JSString):
     rt.typeError(&"Cannot send data via WebSocket: argument 1 must be a String")
       # TODO: Other types when I implement them (Blob/ArrayBuffer/ArrayBufferView)
     return
@@ -194,7 +194,7 @@ proc send(
   # 2. Run the appropriate set of steps from the following list:
 
   # NOTE: I know this is redundant, I'm just keeping it here for later.
-  if rt.isA(data, JSString):
+  if data.isA(JSString):
     # If data is a string
     # If the WebSocket connection is established and the WebSocket closing handshake has not yet started, then the user agent must send a WebSocket Message comprised of the data argument using a text frame opcode; if the data cannot be sent, e.g. because it would need to be buffered but the buffer is full, the user agent must flag the WebSocket as full and then close the WebSocket connection. Any invocation of this method with a string argument that does not throw an exception must increase the bufferedAmount attribute by the number of bytes needed to express the argument as UTF-8. [UNICODE] [ENCODING] [WSP]
 

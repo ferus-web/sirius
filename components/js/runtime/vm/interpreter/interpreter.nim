@@ -39,6 +39,19 @@ type
   TypeErrorHook* = proc(message: string) {.gcsafe.}
   ReferenceErrorHook* = proc(binding: string) {.gcsafe.}
   AddAtomsOpImpl* = proc(a, b: JSValue): JSValue {.gcsafe.}
+  CreateArrayImpl* = proc(): JSValue {.gcsafe.}
+  PushArrayImpl* = proc(arr: JSValue, value: JSValue) {.gcsafe.}
+
+  RuntimeIntrinsics* = object
+    ## These routines are used by the interpreter to (hopefully) get spec-accurate behaviour
+    ## that is handled by the `Runtime` instance.
+    equate*: EquationHook
+    typeError*: TypeErrorHook
+    referenceError*: ReferenceErrorHook
+    addAtoms*: AddAtomsOpImpl
+
+    createArray*: CreateArrayImpl
+    pushArray*: PushArrayImpl
 
   Interpreter* = object
     currClause*: int
@@ -56,10 +69,7 @@ type
 
     registers*: Registers
 
-    equationHook*: EquationHook
-    typeErrorHook*: TypeErrorHook
-    referenceErrorHook*: ReferenceErrorHook
-    addOpImpl*: AddAtomsOpImpl
+    intrinsics*: RuntimeIntrinsics
 
     when hasJITSupport:
       baseline*: BaselineJIT
@@ -295,14 +305,14 @@ proc appendAtom*(interpreter: var Interpreter, src, dest: int) {.inline, cdecl.}
     var asAtom = str(interpreter.heapManager, str1 & str2)
 
     interpreter.addAtom(asAtom, src)
-  of Sequence:
-    let
+  of Object:
+    assert off
+    #[ let
       seq1 = &satom.getSequence()
       seq2 = &datom.getSequence()
 
     var asAtom = sequence(interpreter.heapManager, seq1 & seq2)
-
-    interpreter.addAtom(asAtom, src)
+    interpreter.addAtom(asAtom, src) ]#
   else:
     discard
 
@@ -366,7 +376,7 @@ proc call*(
       msg "new op to execute chosen @ " & newClause.name & '/' & $interpreter.currIndex
       # set execution op index to 0 to start from the beginning
     else:
-      interpreter.typeErrorHook("cannot call " & name)
+      interpreter.intrinsics.typeError("cannot call " & name)
 
 proc invoke*(
     interpreter: var Interpreter, value: JSValue, dontUnwindFurther: bool = false
@@ -393,7 +403,7 @@ proc invoke*(
       dontUnwindFurther = dontUnwindFurther,
     )
   else:
-    interpreter.typeErrorHook($value.kind & " is not a function")
+    interpreter.intrinsics.typeError($value.kind & " is not a function")
 
 proc getThisBinding*(interpreter: var Interpreter): JSValue =
   if *interpreter.registers.this:
@@ -479,7 +489,7 @@ proc opAdd(interpreter: var Interpreter, op: ptr Operation) =
     )
   else:
     # slow-path for everything else
-    interpreter.addAtom(interpreter.addOpImpl(a, b), aPos)
+    interpreter.addAtom(interpreter.intrinsics.addAtoms(a, b), aPos)
   inc interpreter.currIndex
 
 proc opMult(interpreter: var Interpreter, op: ptr Operation) =
@@ -554,7 +564,7 @@ proc opReturn(interpreter: var Interpreter, op: ptr Operation) =
 
 proc opLoadList(interpreter: var Interpreter, op: ptr Operation) =
   msg "load list"
-  interpreter.addAtom(sequence(interpreter.heapManager, @[]), &op.arguments[0].getInt())
+  interpreter.addAtom(interpreter.intrinsics.createArray(), &op.arguments[0].getInt())
   inc interpreter.currIndex
 
 proc opAddList(interpreter: var Interpreter, op: ptr Operation) =
@@ -568,15 +578,13 @@ proc opAddList(interpreter: var Interpreter, op: ptr Operation) =
     inc interpreter.currIndex
     return
 
-  var list = &curr
+  let list = &curr
 
-  if list.kind != Sequence:
+  if list.kind != Object:
     inc interpreter.currIndex
     return # TODO: type errors
 
-  list.sequence &= &source
-
-  interpreter.stack[pos] = list
+  interpreter.intrinsics.pushArray(list, &source)
   inc interpreter.currIndex
 
 proc opLoadUint(interpreter: var Interpreter, op: ptr Operation) =
@@ -726,7 +734,7 @@ proc opWriteField(interpreter: var Interpreter, op: ptr Operation) =
   var atom = &oatomId
 
   if atom.isNull() or atom.isUndefined():
-    interpreter.typeErrorHook(
+    interpreter.intrinsics.typeError(
       "can't access property \"" & fieldName & "\", value is null"
     )
     return
@@ -967,7 +975,7 @@ proc opThrowReferenceError*(interpreter: var Interpreter, op: ptr Operation) =
   let binding = &op.arguments[0].getStr()
   msg "binding: " & binding
 
-  interpreter.referenceErrorHook(binding)
+  interpreter.intrinsics.referenceError(binding)
 
 func createFieldAccess(vm: var Interpreter, values: seq[string]): ptr FieldAccess =
   template newFieldAccess(): ptr FieldAccess =
@@ -1058,11 +1066,11 @@ proc opResolveField(interpreter: var Interpreter, op: ptr Operation) =
   let atom = &interpreter.get(index)
 
   if isUndefined(atom):
-    interpreter.typeErrorHook("value is undefined")
+    interpreter.intrinsics.typeError("value is undefined")
     return
 
   if isNull(atom):
-    interpreter.typeErrorHook("value is null")
+    interpreter.intrinsics.typeError("value is null")
     return
 
   if atom.kind != Object:
@@ -1452,8 +1460,8 @@ proc tryInitializeJIT(interp: ptr Interpreter) =
       vm.findField(sourceObject, accesses),
     equate: proc(vm: var Interpreter, a, b: JSValue): bool {.cdecl.} =
       jitd "callback", "equate"
-      assert vm.equationHook != nil
-      vm.equationHook(a, b),
+      assert vm.intrinsics.equate != nil
+      vm.intrinsics.equate(a, b),
   )
 
   when hasJITSupport:

@@ -20,7 +20,7 @@ proc IsCallable*(rt: Runtime, value: JSValue): bool =
     return false
 
   # 2. If arg has a [[Call]] internal method, return true.
-  if rt.isA(value, JSFunction):
+  if value.isA(JSFunction):
     return true
 
   # 3. Return false.

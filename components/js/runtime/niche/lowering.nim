@@ -1587,16 +1587,14 @@ proc computeTypeof*(runtime: Runtime, atom: JSValue): string =
     "string"
   of Integer, Float:
     "number"
-  of Null, Sequence:
+  of Null:
     "object"
   of Object:
-    if runtime.isA(atom, JSString):
+    if atom.isA(JSString):
       return "string"
-
-    if runtime.isA(atom, JSBigInt):
+    elif atom.isA(JSBigInt):
       return "bigint"
-
-    if runtime.isA(atom, JSFunction):
+    elif atom.isA(JSFunction):
       return "function"
 
     "object"
@@ -1638,15 +1636,9 @@ proc generateInternalIR*(runtime: Runtime) =
         indexValue = &index
 
       case target.kind
-      of MAtomKind.Sequence:
-        let idx = int(&(&index).getNumeric())
-        var vec = (&atom).sequence
-        if idx < 0 or idx > vec.len - 1:
-          ret undefined(runtime)
-
-        ret vec[idx]
       of MAtomKind.Object:
-        if runtime.isA(target, JSArray):
+        if target.isA(JSArray):
+          # NOTE: Can't this special path be removed now that JSArray just stores fields as properties?
           ret runtime.indexArray(target, uint32(&getNumeric(indexValue)))
 
         ret runtime.getProperty(target, runtime.ToString(indexValue))

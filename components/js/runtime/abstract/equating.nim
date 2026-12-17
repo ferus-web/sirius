@@ -15,7 +15,7 @@ proc equateNumbers*(runtime: Runtime, x, y: JSValue): bool =
 proc isSpecObject*(rt: Runtime, obj: JSValue): bool =
   ## A small hack to make boxed JSValue(s) for non-Object types like String (that are represents as such in Bali for now) return false for `IsObject()`
 
-  isObject(obj) and not rt.isA(obj, JSString)
+  isObject(obj) and not isA(obj, JSString)
 
 proc equateSameValueNonNumber*(runtime: Runtime, x, y: JSValue): bool =
   ## 7.2.12 SameValueNonNumber ( x, y )
@@ -40,7 +40,7 @@ proc equateSameValueNonNumber*(runtime: Runtime, x, y: JSValue): bool =
     return (&x.tagged("value")).bigint.bg == (&y.tagged("value")).bigint.bg
 
   # 4. If x is a String, then
-  if runtime.isA(x, JSString):
+  if isA(x, JSString):
     # a. If x and y have the same length and the same code units in the same positions, return true; otherwise, return false.
     let
       xVal = newUtf16View(runtime, runtime.ToString(x))
@@ -101,7 +101,7 @@ proc isLooselyEqual*(runtime: Runtime, x, y: JSValue): bool =
     return true
 
   # FIXME: NON-COMPLIANT: BALI-SPECIFIC HACK TO GET AROUND JSSTRING BOXING!
-  if runtime.isA(x, JSString) and runtime.isA(y, JSString):
+  if isA(x, JSString) and isA(y, JSString):
     # a. If x and y have the same length and the same code units in the same positions, return true; otherwise, return false.
     let
       xVal = newUtf16View(runtime, runtime.ToString(x))
@@ -120,15 +120,15 @@ proc isLooselyEqual*(runtime: Runtime, x, y: JSValue): bool =
   # FIXME: Step 4: Not implemented properly
 
   # 5. If x is a Number and y is a String, return ! IsLooselyEqual(x, ! ToNumber(y))
-  if x.isNumber and runtime.isA(y, JSString):
+  if x.isNumber and isA(y, JSString):
     return runtime.isLooselyEqual(x, floating(runtime, runtime.ToNumber(y)))
 
   # 6. If x is a String and y is a Number, return ! IsLooselyEqual(! ToNumber(x), y).
-  if runtime.isA(x, JSString) and y.isNumber:
+  if isA(x, JSString) and y.isNumber:
     return runtime.isLooselyEqual(floating(runtime, runtime.ToNumber(x)), y)
 
   # 7. If x is a BigInt and y is a String, then
-  if x.isBigInt and runtime.isA(y, JSString):
+  if x.isBigInt and isA(y, JSString):
     # a. Let n be StringToBigInt(y).
     let n = runtime.stringToBigInt(y)
 
@@ -140,7 +140,7 @@ proc isLooselyEqual*(runtime: Runtime, x, y: JSValue): bool =
     return runtime.isLooselyEqual(x, n)
 
   # 8. If x is a String and y is a BigInt, return ! IsLooselyEqual(y, x).
-  if runtime.isA(x, JSString) and y.isBigInt:
+  if isA(x, JSString) and y.isBigInt:
     # OPTIMIZATION: We can avoid an extra recursion by just writing a bit more code.
     # This follows the same steps as above, except x and y are swapped, so it's still compliant.
 
@@ -163,12 +163,12 @@ proc isLooselyEqual*(runtime: Runtime, x, y: JSValue): bool =
     return runtime.isLooselyEqual(x, floating(runtime, runtime.ToNumber(y)))
 
   # 11. If x is either a String, a Number, a BigInt, or a Symbol and y is an Object, return ! IsLooselyEqual(x, ? ToPrimitive(y)).
-  if (runtime.isA(x, JSString) or x.isBigInt or x.isNumber) and y.isObject:
+  if (isA(x, JSString) or x.isBigInt or x.isNumber) and y.isObject:
     # FIXME: does not account for symbols yet, as they aren't a type.
     return runtime.isLooselyEqual(x, runtime.ToPrimitive(y))
 
   # 12. If x is an Object and y is either a String, a Number, a BigInt or a Symbol, return ! IsLooselyEqual(? ToPrimitive(x), y).
-  if (runtime.isA(y, JSString) or y.isBigInt or y.isNumber) and x.isObject:
+  if (isA(y, JSString) or y.isBigInt or y.isNumber) and x.isObject:
     # FIXME: does not account for symbols yet
     return runtime.isLooselyEqual(runtime.ToPrimitive(x), y)
 

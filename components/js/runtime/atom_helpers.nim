@@ -1,8 +1,10 @@
-## Atom functions
+## Atom (JSValue) functions and helper routines
+##
+## Copyright (C) 2024-2026 Trayambak Rai (xtrayambak@disroot.org)
 
-import std/[options, tables]
+import std/[options, tables, hashes]
 import components/js/runtime/vm/atom, components/js/runtime/vm/heap/manager
-import pkg/results
+import pkg/[shakar, results]
 
 # TODO: Stop using exceptions here.
 
@@ -96,5 +98,21 @@ proc tagged*(atom: JSValue, tag: string): Option[JSValue] =
 
 proc tag*(atom: JSValue, tag: string, value: JSValue) =
   atom.setHiddenField(tag, value)
+
+proc isA*[T: object](atom: JSValue, typ: typedesc[T]): bool =
+  if atom.kind != Object:
+    return false
+
+  let objTypOpt = atom.tagged("bali_object_type")
+
+  if !objTypOpt:
+    return false
+
+  if (&objTypOpt).kind != Integer:
+    return false
+
+  let objTyp = &getInt(&objTypOpt)
+
+  objTyp == cast[int64](hash($typ))
 
 {.pop.}

@@ -8,6 +8,7 @@
 const out = document.getElementById('out');
 
 function afterClipboardRead(data) {
+  console.log("afterClipboardRead", data);
   out.textContent = data;
 }
 

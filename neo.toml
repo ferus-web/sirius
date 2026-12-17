@@ -3,7 +3,7 @@ name = "sirius"
 description = "A tiny, experimental web engine"
 version = "0.1.0"
 license = "GPL3"
-kind = "Binary"
+kind = "Hybrid"
 backend = "C"
 binaries = ["sirius", "scanner", "balde", "niskriya", "examples/hello/main"]
 

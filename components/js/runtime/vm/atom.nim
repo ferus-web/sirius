@@ -11,15 +11,13 @@ type
     Null = 0
     String = 1
     Integer = 2
-    Sequence = 3
-    Ident = 4
-    Boolean = 5
-    Object = 6
-    Float = 7
-    BigInteger = 8
-    BytecodeCallable = 9
-    NativeCallable = 10
-    Undefined = 11
+    Boolean = 3
+    Object = 4
+    Float = 5
+    BigInteger = 6
+    BytecodeCallable = 7
+    NativeCallable = 8
+    Undefined = 9
 
   FieldDescriptor* {.pure, size: sizeof(uint8).} = enum
     Writable = 0
@@ -40,16 +38,18 @@ type
     of false:
       index*: FieldIndex
 
+  ListObj* = object
+    data*: seq[JSValue]
+
+  List* = ptr ListObj
+    ## A `List` is basically used to hold multiple `JSValue`(s). It is backed by the runtime heap.
+
   MAtom* = object
     case kind*: MAtomKind
     of String:
       str*: string
-    of Ident:
-      ident*: string
     of Integer:
       integer*: int
-    of Sequence:
-      sequence*: seq[JSValue]
     of Boolean:
       state*: bool
     of Object:
@@ -79,8 +79,6 @@ proc hash*(atom: MAtom): Hash =
   case atom.kind
   of String:
     h = h !& atom.str.hash()
-  of Ident:
-    h = h !& atom.ident.hash()
   of Integer:
     h = h !& atom.integer.hash()
   of Object:
@@ -89,8 +87,6 @@ proc hash*(atom: MAtom): Hash =
       h = h !& v.hash()
 
     h = h !& atom.objValues.hash()
-  of Sequence:
-    h = h !& atom.sequence.hash()
   of Boolean:
     h = h !& atom.state.hash()
   of Float:
@@ -120,20 +116,8 @@ proc crush*(
       result &= atom.str
   of Integer:
     result &= $atom.integer
-  of Ident:
-    result &= atom.ident
   of Boolean:
     result &= $atom.state
-  of Sequence:
-    result &= '[' # sequence guard open
-
-    for i, item in atom.sequence:
-      result &= item.crush(id & "_mseq_" & $i)
-
-      if i + 1 < atom.sequence.len:
-        result &= ", "
-
-    result &= ']' # sequence guard close
   of Float:
     result &= $atom.floatVal
   of Null:
@@ -167,12 +151,6 @@ proc getBool*(atom: MAtom | JSValue): Option[bool] {.inline.} =
 
   none(bool)
 
-proc getIdent*(atom: MAtom | JSValue): Option[string] {.inline.} =
-  if atom.kind == Ident:
-    return some atom.ident
-
-  none(string)
-
 proc getFloat*(atom: MAtom | JSValue): Option[float64] {.cdecl.} =
   if atom.kind == Float:
     return some atom.floatVal
@@ -186,12 +164,6 @@ proc getNumeric*(atom: MAtom | JSValue): Option[float64] {.inline.} =
     return some(&atom.getFloat())
 
   none(float64)
-
-proc getSequence*(atom: MAtom | JSValue): Option[seq[JSValue]] {.inline.} =
-  if atom.kind == Sequence:
-    return some(atom.sequence)
-
-  none(seq[JSValue])
 
 proc getNativeCallable*(atom: MAtom | JSValue): Option[proc()] {.inline.} =
   if atom.kind == NativeCallable:
@@ -212,20 +184,15 @@ proc newJSValue*(heap: HeapManager, kind: MAtomKind): JSValue =
   ensureMove(mem)
 
 proc atomToJSValue*(heap: HeapManager, atom: MAtom): JSValue =
-  let kind = if atom.kind != Ident: atom.kind else: String
+  var value = newJSValue(heap, atom.kind)
 
-  var value = newJSValue(heap, kind)
   case atom.kind
   of Null, Undefined:
     discard
-  of Ident:
-    value.str = atom.ident
   of String:
     value.str = atom.str
   of Integer:
     value.integer = atom.integer
-  of Sequence:
-    value.sequence = atom.sequence
   of Boolean:
     value.state = atom.state
   of Object:
@@ -254,11 +221,6 @@ func stackStr*(s: string): MAtom =
   ## Allocate a String atom on the stack.
   ## This is used by the parser.
   MAtom(kind: String, str: s)
-
-func stackIdent*(i: string): MAtom =
-  ## Allocate a Ident atom on the stack.
-  ## This is used by the parser.
-  MAtom(kind: Ident, ident: i)
 
 proc integer*(
     heap: HeapManager, value: int, inRuntime: bool = false
@@ -340,15 +302,6 @@ proc null*(heap: HeapManager): JSValue {.inline, cdecl.} =
 
 func stackNull*(): MAtom =
   MAtom(kind: Null)
-
-proc sequence*(heap: HeapManager, s: seq[JSValue]): JSValue {.inline, cdecl.} =
-  var mem = newJSValue(heap, Sequence)
-  mem.sequence = s
-
-  ensureMove(mem)
-
-func stackSequence*(s: seq[JSValue]): MAtom {.inline.} =
-  MAtom(kind: Sequence, sequence: s)
 
 proc bigint*(
     heap: HeapManager, value: SomeSignedInt | string

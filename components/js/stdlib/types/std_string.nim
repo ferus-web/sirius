@@ -24,11 +24,8 @@ proc generateStdIr*(runtime: Runtime) =
       else:
         str(runtime, newString(0))
 
-    if runtime.isA(argument, JSString):
-      ret argument
-
     let strVal =
-      if argument.kind == Object and runtime.isA(argument, JSString):
+      if argument.isA(JSString):
         argument.toNativeString()
       elif argument.kind == String:
         &argument.getStr()
