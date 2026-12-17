@@ -24,13 +24,13 @@ proc wrap*(runtime: Runtime, val: SomeInteger | string | float | bool): JSValue 
   {.warning[UnreachableCode]: on.}
 
 proc wrap*[T: not JSValue](rt: Runtime, val: openArray[T]): JSValue =
-  #[ var vec = sequence(runtime.realm.heap, newSeqOfCap[MAtom](val.len - 1))
+  # NOTE: Should we _really_ be using VM intrinsics here? Ideally, the cyclic import mess should just be dealt with instead... [#1]
+  let vec = rt.vm.intrinsics.createArray()
 
   for v in val:
-    vec.sequence &= runtime.wrap(v)[] ]#
+    rt.vm.intrinsics.pushArray(vec, rt.wrap(v))
 
-  # FIXME: JSArray
-  undefined(rt.realm.heap)
+  vec
 
 proc wrap*[T: ref object | ptr object](runtime: Runtime, hidden: Hidden[T]): JSValue =
   # just store these as 64 bit signed ints
@@ -69,26 +69,12 @@ proc wrap*[T: object | ref object](runtime: Runtime, dest: JSValue, obj: T) =
       dest[name] = runtime.wrap(field)
 
 proc wrap*(rt: Runtime, val: seq[JSValue]): JSValue =
-  #[ var atoms = newSeq[JSValue](val.len)
+  let arr = rt.vm.intrinsics.createArray()
 
-  for i, value in val:
-    atoms[i] = val[i] ]#
+  for value in val:
+    rt.vm.intrinsics.pushArray(arr, value)
 
-  # sequence(runtime.realm.heap, ensureMove(atoms))
-
-  # FIXME: JSArray
-  undefined(rt.realm.heap)
-
-proc wrap*[T](rt: Runtime, val: seq[T]): JSValue =
-  #[ var atoms = newSeq[JSValue](val.len)
-
-  for i, value in val:
-    atoms[i] = runtime.wrap(value)
-
-  sequence(runtime.realm.heap, ensureMove(atoms)) ]#
-
-  # FIXME: JSArray
-  undefined(rt.realm.heap)
+  arr
 
 proc wrap*[E: enum](runtime: Runtime, val: E): JSValue =
   runtime.wrap(cast[int64](val))

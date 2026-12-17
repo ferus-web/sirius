@@ -49,6 +49,7 @@ type
     typeError*: TypeErrorHook
     referenceError*: ReferenceErrorHook
     addAtoms*: AddAtomsOpImpl
+
     createArray*: CreateArrayImpl
     pushArray*: PushArrayImpl
 
