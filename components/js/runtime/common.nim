@@ -119,6 +119,12 @@ proc run*(runtime: Runtime) {.gcsafe.} =
   runtime.vm.intrinsics.addAtoms = proc(a, b: JSValue): JSValue {.gcsafe.} =
     newJSString(runtime, runtime.ToString(a) & runtime.ToString(b))
 
+  runtime.vm.intrinsics.createArray = proc(): JSValue {.gcsafe.} =
+    ArrayCreate(runtime, length = 0'u64, proto = JSArray)
+
+  runtime.vm.intrinsics.pushArray = proc(arr: JSValue, value: JSValue) {.gcsafe.} =
+    runtime.append(obj = arr, value = value)
+
   runtime.vm[].feed(runtime.ir.modules)
   runtime.typeRegistrationFinalizer()
 

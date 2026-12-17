@@ -68,6 +68,12 @@ proc LengthOfArrayLike*(rt: Runtime, obj: JSValue): uint32 =
   # 1. Return ℝ(? ToLength(? Get(obj, "length"))).
   uint32(rt.ToNumber(obj.getSimpleProperty "length"))
 
+proc append*(rt: Runtime, obj: JSValue, value: JSValue) =
+  let length = LengthOfArrayLike(rt, obj)
+  CreateDataPropertyOrThrow(rt, obj, $length, value)
+
+  obj["length"] = rt.wrap(cast[uint32](length + 1))
+
 proc generateBindings*(runtime: Runtime) =
   runtime.registerType("Array", JSArray)
   runtime.defineConstructor(
@@ -378,6 +384,8 @@ proc generateBindings*(runtime: Runtime) =
 
       # 3. If IsCallable(func) is false, set func to the intrinsic function %Object.prototype.toString%.
 
-      runtime.vm.registers.callArgs = @[arr]
+      runtime.vm.registers.this = some(this)
+      runtime.vm.registers.callArgs.setLen(0)
+        # HACK: Why is this even necessary? Is something pushing a JSArray to arg #0?
       (&fun)(),
   )

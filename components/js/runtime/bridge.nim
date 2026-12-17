@@ -131,35 +131,6 @@ proc get*(runtime: Runtime, identifier: string): Option[JSValue] =
 
 proc getProperty*(runtime: Runtime, atom: JSValue, name: string): JSValue {.gcsafe.}
 
-proc getMethod*(
-    runtime: Runtime, v: JSValue, p: string
-): Option[proc() {.gcsafe.}] {.gcsafe.} =
-  ## Get a method from the provided object's prototype.
-  ## Returns an `Option[proc()]` if a function with the name `p` is found (it is wrapped!),
-  ## else it returns an empty `Option`.
-  ##
-  ## If a `BytecodeCallable` is found, `getMethod` creates its own wrapper function.
-  if v.contains(p):
-    # # debug "runtime: getMethod(): value has field: " & p
-    let value = runtime.getProperty(v, p)
-
-    case value.kind
-    of NativeCallable:
-      return some(value.fn)
-    of BytecodeCallable:
-      return some(
-        proc() =
-          runtime.vm.registers.callArgs.add(v)
-          runtime.vm[].call(&getBytecodeClause(value), default(Operation))
-            # FIXME: I don't think giving a bogus operation will allow us to get proper tracebacks...
-
-          # If the function returned nothing, just push undefined to that register.
-          if !runtime.vm.registers.retVal:
-            runtime.vm.registers.retVal = some(undefined(runtime.realm.heap))
-      )
-    else:
-      discard
-
 proc getTypeFromName*(runtime: Runtime, name: string): Option[JSType] =
   ## Returns a registered JS type based on its name, if it exists.
   for typ in runtime.types:
@@ -358,6 +329,9 @@ proc getProperty*(runtime: Runtime, atom: JSValue, name: string): JSValue {.gcsa
     raise newException(ValueError, $atom.kind & " does not have field access methods")
 
   if name notin atom.objFields:
+    if atom.prototype != nil:
+      return runtime.getProperty(atom.prototype, name)
+
     return undefined(runtime)
 
   let property = atom.objFields[name]
@@ -365,6 +339,33 @@ proc getProperty*(runtime: Runtime, atom: JSValue, name: string): JSValue {.gcsa
     return runtime.call(property.accessor.getter, this = atom)
 
   atom.objValues[property.index]
+
+proc getMethod*(
+    runtime: Runtime, v: JSValue, p: string
+): Option[proc() {.gcsafe.}] {.gcsafe.} =
+  ## Get a method from the provided object's prototype.
+  ## Returns an `Option[proc()]` if a function with the name `p` is found (it is wrapped!),
+  ## else it returns an empty `Option`.
+  ##
+  ## If a `BytecodeCallable` is found, `getMethod` creates its own wrapper function.
+  let value = runtime.getProperty(v, p)
+
+  case value.kind
+  of NativeCallable:
+    return some(value.fn)
+  of BytecodeCallable:
+    return some(
+      proc() =
+        runtime.vm.registers.callArgs.add(v)
+        runtime.vm[].call(&getBytecodeClause(value), default(Operation))
+          # FIXME: I don't think giving a bogus operation will allow us to get proper tracebacks...
+
+        # If the function returned nothing, just push undefined to that register.
+        if !runtime.vm.registers.retVal:
+          runtime.vm.registers.retVal = some(undefined(runtime.realm.heap))
+    )
+  else:
+    discard
 
 proc getPrivateObject*[T: ref object | ptr object](
     atom: JSValue, typ: typedesc[T], field: string = "internal"

@@ -40,6 +40,7 @@ type
   ReferenceErrorHook* = proc(binding: string) {.gcsafe.}
   AddAtomsOpImpl* = proc(a, b: JSValue): JSValue {.gcsafe.}
   CreateArrayImpl* = proc(): JSValue {.gcsafe.}
+  PushArrayImpl* = proc(arr: JSValue, value: JSValue) {.gcsafe.}
 
   RuntimeIntrinsics* = object
     ## These routines are used by the interpreter to (hopefully) get spec-accurate behaviour
@@ -49,6 +50,7 @@ type
     referenceError*: ReferenceErrorHook
     addAtoms*: AddAtomsOpImpl
     createArray*: CreateArrayImpl
+    pushArray*: PushArrayImpl
 
   Interpreter* = object
     currClause*: int
@@ -561,11 +563,7 @@ proc opReturn(interpreter: var Interpreter, op: ptr Operation) =
 
 proc opLoadList(interpreter: var Interpreter, op: ptr Operation) =
   msg "load list"
-  # FIXME: JSArray
-  interpreter.addAtom(
-    undefined(interpreter.heapManager), #[sequence(interpreter.heapManager, @[]) ]#
-    &op.arguments[0].getInt(),
-  )
+  interpreter.addAtom(interpreter.intrinsics.createArray(), &op.arguments[0].getInt())
   inc interpreter.currIndex
 
 proc opAddList(interpreter: var Interpreter, op: ptr Operation) =
@@ -579,14 +577,13 @@ proc opAddList(interpreter: var Interpreter, op: ptr Operation) =
     inc interpreter.currIndex
     return
 
-  var list = &curr
+  let list = &curr
 
   if list.kind != Object:
     inc interpreter.currIndex
     return # TODO: type errors
 
-  # FIXME: JSArray
-  # list.sequence &= &source
+  interpreter.intrinsics.pushArray(list, &source)
   inc interpreter.currIndex
 
 proc opLoadUint(interpreter: var Interpreter, op: ptr Operation) =

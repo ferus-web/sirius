@@ -16,23 +16,25 @@ proc OrdinaryToPrimitive*(
   let methodNames =
     if hint == PrimitiveHint.String:
       # a. Let methodNames be « "toString", "valueOf" ».
-      @["toString", "valueOf"]
+      ["toString", "valueOf"]
     else:
       # 2. Else,
       # a. Let methodNames be « "valueOf", "toString" ».
-      @["valueOf", "toString"]
+      ["valueOf", "toString"]
 
   # 3. For each element name of methodNames, do
   for name in methodNames:
     # a. Let method be ? Get(O, name).
     let meth = bridge.getMethod(runtime, input, name)
+    # echo "try meth " & name & " isSome " & $issome(meth)
 
     if !meth:
       continue
 
     # b. If IsCallable(method) is true, then
-    (&meth)()
     # i. Let result be ? Call(method, O).
+    runtime.vm.registers.this = some(input)
+    (&meth)()
     let res = runtime.getReturnValue()
 
     # ii. If result is not an Object, return result.
@@ -42,6 +44,7 @@ proc OrdinaryToPrimitive*(
   # 4. Throw a TypeError exception.
   # Yes Rico, kaboom.
 
+  assert off
   runtime.typeError("Cannot convert object into primitive")
 
 proc ToPrimitive*(
