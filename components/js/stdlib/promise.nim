@@ -3,7 +3,8 @@
 ## Copyright (C) 2026 Trayambak Rai (xtrayambak@disroot.org)
 import std/[deques, options]
 import
-  components/js/runtime/[arguments, atom_helpers, bridge, construction, types, wrapping],
+  components/js/runtime/
+    [arguments, atom_helpers, bridge, construction, types, wrapping, lists],
   components/js/runtime/abstract/[callables, equating],
   components/js/stdlib/[errors],
   components/js/runtime/vm/atom,
@@ -64,7 +65,7 @@ type
     ## This is the internal implementation that native code uses.
     state*: PromiseState
     res*: Option[JSValue]
-    fulfillReactions*, rejectReactions*: JSValue
+    fulfillReactions*, rejectReactions*: List
     isHandled*: bool
 
   Promise* = ptr PromiseObj
@@ -182,23 +183,20 @@ proc HostEnqueuePromiseJob*(rt: Runtime, job: PromiseReactionJob) =
   # TODO: I'm not too sure if this is fully conforming.
   rt.microtaskQueue.addLast(job.job)
 
-proc TriggerPromiseReactions*(rt: Runtime, reactions: JSValue, arg: JSValue) =
+proc TriggerPromiseReactions*(rt: Runtime, reactions: List, arg: JSValue) =
   ## https://tc39.es/ecma262/#sec-triggerpromisereactions
   ## The abstract operation TriggerPromiseReactions takes arguments reactions (a List of PromiseReaction Records) and arg (an ECMAScript language value) and returns unused.
   ## It enqueues a new Job for each record in reactions.
   ## Each such Job processes the [[Type]] and [[Handler]] of the PromiseReaction Record, and if the [[Handler]] is not empty, calls it passing the given argument.
   ## If the [[Handler]] is empty, the behaviour is determined by the [[Type]].
-  #[ assert(reactions.kind == Sequence)
 
   # 1. For each element reaction of reactions, do
-  for reaction in reactions.sequence:
+  for reaction in reactions:
     # a. Let job be NewPromiseReactionJob(reaction, arg).
     let job = NewPromiseReactionJob(rt, reaction, arg)
 
     # b. Perform HostEnqueuePromiseJob(job.[[Job]], job.[[Realm]]).
-    HostEnqueuePromiseJob(rt, job) ]#
-
-  # FIXME: JSArray
+    HostEnqueuePromiseJob(rt, job)
 
   # 2. Return unused.
 
@@ -218,10 +216,10 @@ proc RejectPromise*(rt: Runtime, promiseObj: JSValue, reason: JSValue) =
   promise.res = some(reason)
 
   # 4. Set promise.[[PromiseFulfillReactions]] to undefined.
-  promise.fulfillReactions = undefined(rt)
+  promise.fulfillReactions = nil
 
   # 5. Set promise.[[PromiseRejectReactions]] to undefined.
-  promise.rejectReactions = undefined(rt)
+  promise.rejectReactions = nil
 
   # 6. Set promise.[[PromiseState]] to rejected.
   promise.state = PromiseState.Rejected
@@ -252,10 +250,10 @@ proc FulfillPromise*(rt: Runtime, promiseObj: JSValue, value: JSValue) =
   promise.res = some(value)
 
   # 4. Set promise.[[PromiseFulfillReactions]] to undefined.
-  promise.fulfillReactions = undefined(rt)
+  promise.fulfillReactions = nil
 
   # 5. Set promise.[[PromiseRejectReactions]] to undefined.
-  promise.rejectReactions = undefined(rt)
+  promise.rejectReactions = nil
 
   # 6. Set promise.[[PromiseState]] to fulfilled.
   promise.state = PromiseState.Fulfilled
@@ -510,13 +508,10 @@ proc PerformPromiseThen*(
   of PromiseState.Pending:
     # 9. If promise.[[PromiseState]] is pending, then
     # a. Append fulfillReaction to promise.[[PromiseFulfillReactions]].
-
-    # FIXME: JSArray
-    # promise.fulfillReactions.sequence &= fulfillReactionObj
+    promise.fulfillReactions &= fulfillReactionObj
 
     # b. Append rejectReaction to promise.[[PromiseRejectReactions]].
-    # promise.rejectReactions.sequence &= rejectReactionObj
-    discard
+    promise.rejectReactions &= rejectReactionObj
   of PromiseState.Fulfilled:
     # 10. Else if promise.[[PromiseState]] is fulfilled, then
     # a. Let value be promise.[[PromiseResult]].
@@ -596,11 +591,10 @@ proc generateBindings*(runtime: Runtime) =
       promise.res = none(JSValue)
 
       # 6. Set promise.[[PromiseFulfillReactions]] to a new empty List.
-      # FIXME: JSArray
-      # promise.fulfillReactions = sequence(runtime, @[])
+      promise.fulfillReactions = newListOfCap(runtime, 0)
 
       # 7. Set promise.[[PromiseRejectReactions]] to a new empty List.
-      # promise.rejectReactions = sequence(runtime, @[])
+      promise.rejectReactions = newListOfCap(runtime, 0)
 
       # 8. Set promise.[[PromiseIsHandled]] to false.
       promise.isHandled = false

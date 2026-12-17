@@ -38,6 +38,12 @@ type
     of false:
       index*: FieldIndex
 
+  ListObj* = object
+    data*: seq[JSValue]
+
+  List* = ptr ListObj
+    ## A `List` is basically used to hold multiple `JSValue`(s). It is backed by the runtime heap.
+
   MAtom* = object
     case kind*: MAtomKind
     of String:
