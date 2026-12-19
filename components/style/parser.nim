@@ -14,22 +14,26 @@ proc clone*(src: Tokenizer): Tokenizer =
   if src == nil:
     return nil
 
-  result = new(Tokenizer)
-  result.input = src.input
-  result.pos = src.pos
-  result.currLineStartPos = src.currLineStartPos
-  result.currLineNumber = src.currLineNumber
-  result.varOrEnvFunctions = src.varOrEnvFunctions
-  result.sourceMapUrl = src.sourceMapUrl
-  result.sourceUrl = src.sourceUrl
+  let tok = new(Tokenizer)
+  tok.input = src.input
+  tok.pos = src.pos
+  tok.currLineStartPos = src.currLineStartPos
+  tok.currLineNumber = src.currLineNumber
+  tok.varOrEnvFunctions = src.varOrEnvFunctions
+  tok.sourceMapUrl = src.sourceMapUrl
+  tok.sourceUrl = src.sourceUrl
+
+  tok
 
 proc clone*(src: ParserInput): ParserInput =
   if src == nil:
     return nil
 
-  result = new(ParserInput)
-  result.tokenizer = clone(src.tokenizer)
-  result.cachedToken = src.cachedToken
+  let input = new(ParserInput)
+  input.tokenizer = clone(src.tokenizer)
+  input.cachedToken = src.cachedToken
+
+  input
 
 proc reconsume*(parser: Parser, state: ParserState) {.inline.} =
   parser.reset(state)
@@ -48,6 +52,11 @@ proc parseValueFromToken*(parser: Parser, token: Token): Result[CSSValue, string
         return ok(decimal(token.dValue))
       else:
         return ok(number(&token.dIntVal))
+  of tkNumber:
+    if !token.nIntVal:
+      return ok(decimal(token.nValue))
+    else:
+      return ok(number(&token.nIntVal))
   of tkPercentage:
     return ok(dimension(token.pUnitValue, CSSUnit.Percent))
   of tkIdent:
@@ -59,7 +68,7 @@ proc parseValueFromToken*(parser: Parser, token: Token): Result[CSSValue, string
   of tkHash:
     return ok(hex(token.hash))
   else:
-    discard
+    return err("Cannot parse value from token")
 
 proc parseFunction*(parser: Parser, nameTok: Token): Option[CSSValue] {.inline.} =
   let name = nameTok.fnName
@@ -112,7 +121,7 @@ proc parseDeclaration*(parser: Parser): Option[Declaration] =
         break
 
       values.list &= &fn
-    of tkDimension, tkIdent, tkPercentage, tkQuotedString, tkIDHash, tkHash:
+    of tkDimension, tkIdent, tkPercentage, tkQuotedString, tkIDHash, tkHash, tkNumber:
       let value = parser.parseValueFromToken(value)
       if *value:
         values.list &= &value
@@ -128,6 +137,7 @@ proc parseDeclaration*(parser: Parser): Option[Declaration] =
       parser.input = preNextInput
       break
     else:
+      # NOTE: This is useful.
       # assert off, $value.kind # & ' ' & $value.delim
       return none(Declaration)
 
@@ -225,8 +235,10 @@ proc parseSelectors*(parser: Parser, initial: Token): SelectorList =
 
         compSels &= &selector
 
-        let preNextInput = parser.input.clone()
-        let tok = parser.next()
+        let
+          preNextInput = parser.input.clone()
+          tok = parser.next()
+
         if !tok:
           break
 
@@ -242,12 +254,12 @@ proc parseSelectors*(parser: Parser, initial: Token): SelectorList =
       if compSels.len == 0:
         break
 
-      var nextCombinator = Combinator.Descendant
-      var hitEnd = false
-      var hasWhitespace = false
+      var
+        nextCombinator = Combinator.Descendant
+        hitEnd, hasWhitespace: bool
 
-      var prePeekInput = parser.input.clone()
-      var tok = parser.next()
+        prePeekInput = parser.input.clone()
+        tok = parser.next()
 
       while *tok and (&tok).kind == tkWhitespace:
         hasWhitespace = true
@@ -326,10 +338,12 @@ proc parseSelectors*(parser: Parser, initial: Token): SelectorList =
 
   return sels
 
-proc handleRuleset(parser: Parser, token: Option[Token]): Option[Rule] =
+proc handleRuleset(
+    parser: Parser, token: Option[Token], isInline: bool = false
+): Option[Rule] =
   var rule: Rule
 
-  if *token:
+  if *token and not isInline:
     # Only check for the curly bracket block if we're in a non-inline context
     let selectors = parseSelectors(parser, initial = &token)
 
@@ -339,14 +353,13 @@ proc handleRuleset(parser: Parser, token: Option[Token]): Option[Rule] =
     rule.selectors = selectors
 
   eatDeclarations(parser, rule.declarations)
-
   some(ensureMove(rule))
 
 proc parseInlineRules*(parser: Parser): Stylesheet =
   var rules: Stylesheet
 
   while not parser.eof:
-    let rule = handleRuleset(parser, none(Token))
+    let rule = handleRuleset(parser, none(Token), isInline = true)
     if !rule:
       break
 

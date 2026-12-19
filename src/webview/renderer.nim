@@ -2,8 +2,10 @@
 ##
 ## Copyright (C) 2026 Trayambak Rai (xtrayambak@disroot.org)
 import
-  std/
-    [algorithm, monotimes, options, posix, streams, strformat, strutils, sequtils, tables, os]
+  std/[
+    algorithm, monotimes, options, posix, streams, strformat, strutils, sequtils,
+    tables, os,
+  ]
 from posix/linux import pipe2
 import ./[branding, cookie_jar, hit_testing, flags, types]
 import pkg/[chronicles, chroma, pixie, results, shakar, url, vmath]
@@ -990,8 +992,13 @@ proc drawSharedFrame(view: WebRenderer) =
     view.client.targetResized(size, info.stride)
 
   view.client.useGraphicsFD(
-    size, info.stride, info.offset, info.fourcc, info.modifier,
-    FileDescriptor(info.fd), FileDescriptor(releasePipe[1]),
+    size,
+    info.stride,
+    info.offset,
+    info.fourcc,
+    info.modifier,
+    FileDescriptor(info.fd),
+    FileDescriptor(releasePipe[1]),
   )
   view.frameLeases.add((frame, releasePipe[0]))
 

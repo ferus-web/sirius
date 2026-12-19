@@ -150,6 +150,7 @@ proc resolveStyling*(
 
       if (let styleAttr = elem.getAttr(factory, "style"); *styleAttr):
         # For inline styles, just parse it impromtu with the CSS parser and apply its values.
+        echo "inline: " & &styleAttr
         let sheet = parseInlineRules(newParser(newParserInput(&styleAttr)))
 
         for rule in sheet:
