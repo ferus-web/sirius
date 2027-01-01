@@ -50,10 +50,10 @@
       "checksum": "b96f4793d45e3e07ca7245cd7e87751eb6aff05a06a9b18f6838a5ce8c25c494"
     },
     "gh:elcritch/thetos": {
-      "version": "0.17.1",
-      "commit": "9d67ddfbee37c117789df57c62eaf3f28fe7c14f",
+      "version": "0.17.3",
+      "commit": "884d66a4398f2b4d42ca09c6f4e821f79358203e",
       "url": "gh:elcritch/thetos",
-      "checksum": "b2b85b77e3702784ea768a884adf4a88cd048fd3e044aabdf941b103c56f0fa9"
+      "checksum": "48230b92b66d9262f00722118cb7f1f01f9308612866c1857a591e2c531c29ba"
     },
     "shakar": {
       "version": "0.1.3",
@@ -110,10 +110,10 @@
       "checksum": "88e8ffc9de56d1f5f5f0fb5e40b29dc59bbd6dbf6346c1d458e9da8598daa3fd"
     },
     "gh:elcritch/figdraw": {
-      "version": "0.53.2",
-      "commit": "5408f39eeed35e1ec603f112f289ed23c2eeb453",
+      "version": "0.56.0",
+      "commit": "cb26fbc089137a412d0a106febc83e16b07c54d7",
       "url": "gh:elcritch/figdraw",
-      "checksum": "a9ca0206fdf99eedd66ab5f50dc4841aef6c715bcad9d4d457d605a29795d984"
+      "checksum": "00e9f40792397cae60d297263eb8504daa3d4a97d2f7fe135acd1c67bded4452"
     },
     "stylus": {
       "version": "0.1.5",
@@ -162,6 +162,12 @@
       "commit": "e188e9d486a23494406f39ed135ca3c04e75011f",
       "url": "gh:elcritch/harfbuzzy",
       "checksum": "2f5078682d56564c243b7b34d7092fcb293a8b2280bb4ff63eb852bdd860950d"
+    },
+    "gh:nimbase/harfnim": {
+      "version": "0.4.0",
+      "commit": "3fd935a1968beb65776f8fd600b656cffa024f05",
+      "url": "gh:nimbase/harfnim",
+      "checksum": "3f3ebdda03a55577f42e454e6502da42a636af9a3c0d26bcf37db22e3500b422"
     },
     "benchy": {
       "version": "0.0.1",
