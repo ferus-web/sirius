@@ -101,7 +101,11 @@ proc registerWebBindings(
     )
 
 proc setupRandomState(rng: out uint64) =
-  when defined(unix):
+  when defined(freebsd):
+    # FreeBSD's auxiliary vector has no AT_RANDOM, so ask the kernel's CSPRNG instead.
+    rng = 0'u64
+    nix.arc4random_buf(rng.addr, csize_t(sizeof(rng)))
+  elif defined(unix):
     # NOTE: Is this available on OSX?
 
     # We're basically just going to mix the two u64s we can derive from

@@ -41,6 +41,13 @@ import
 when hasJITSupport:
   import components/js/internal/assembler/amd64
 
+const ShareFramesThroughMemory = defined(freebsd)
+  ## FreeBSD's GTK is built without dmabuf import support and its DRM drivers refuse
+  ## to map exported dmabufs, so frames are read back and shared as anonymous memory.
+
+when ShareFramesThroughMemory:
+  import components/impure/nix
+
 logScope:
   topics = "webview/renderer"
 
@@ -950,6 +957,83 @@ proc handleClipboardReadNack(view: WebRenderer, promiseId: uint32) =
 
   view.clipboardPromises.delete(promiseId)
 
+when ShareFramesThroughMemory:
+  const AB24Fourcc = 0x34324241'u32
+    ## DRM_FORMAT_ABGR8888: R, G, B, A bytes in memory, like Pixie's `ColorRGBX`.
+
+  proc copyFrameToMemory(image: Image): int32 =
+    ## Copies `image` into a new anonymous memory file, returning its descriptor or -1.
+    let
+      bytes = image.width * image.height * sizeof(ColorRGBX)
+      fd = nix.memfd_create("sirius-frame", nix.MFD_CLOEXEC)
+
+    if fd < 0:
+      warn "Could not create frame memory", error = osErrorMsg(osLastError())
+      return -1
+
+    if posix.ftruncate(fd, Off(bytes)) != 0:
+      warn "Could not size frame memory", error = osErrorMsg(osLastError())
+      discard posix.close(fd)
+      return -1
+
+    let address = posix.mmap(nil, bytes, PROT_READ or PROT_WRITE, MAP_SHARED, fd, 0)
+    if address == MAP_FAILED:
+      warn "Could not map frame memory", error = osErrorMsg(osLastError())
+      discard posix.close(fd)
+      return -1
+
+    copyMem(address, image.data[0].addr, bytes)
+    discard posix.munmap(address, bytes)
+    fd
+
+  proc drawMemoryFrame(view: WebRenderer) =
+    ## Reads the rendered frame back and shares it with the master as anonymous memory.
+    var image: Image
+    try:
+      let frame = view.renderCtx.fig.takeSharedFrame()
+        # waits for rendering to finish; the dmabuf itself is not needed
+      frame.close()
+      image = view.renderCtx.fig.takeScreenshot(readFront = false)
+    except CatchableError as exc:
+      warn "Could not read back frame", error = exc.msg
+      return
+
+    if image.width <= 0 or image.height <= 0:
+      return
+
+    let fd = copyFrameToMemory(image)
+    if fd < 0:
+      return
+    defer:
+      discard posix.close(fd) # the master receives its own copy
+
+    # The consumer closes the write end when its imported texture is destroyed.
+    var releasePipe: array[2, cint]
+    if pipe2(releasePipe, O_CLOEXEC) != 0:
+      warn "Could not create graphics lease pipe", error = osErrorMsg(osLastError())
+      return
+    defer:
+      discard posix.close(releasePipe[1])
+
+    let
+      size = ivec2(image.width.int32, image.height.int32)
+      stride = uint32(image.width * sizeof(ColorRGBX))
+
+    if size != view.lastFrameSize:
+      view.lastFrameSize = size
+      view.client.targetResized(size, stride)
+
+    view.client.useGraphicsFD(
+      size,
+      stride,
+      0'u32,
+      AB24Fourcc,
+      0'u64,
+      FileDescriptor(fd),
+      FileDescriptor(releasePipe[1]),
+    )
+    view.frameLeases.add((SharedFrame(nil), releasePipe[0]))
+
 proc drawSharedFrame(view: WebRenderer) =
   defer:
     view.client.frameDrawn()
@@ -972,6 +1056,10 @@ proc drawSharedFrame(view: WebRenderer) =
     view.renderCtx.drawTree()
   except SharedFrameBusyError:
     # GTK still holds both buffers. The next frame request can retry.
+    return
+
+  when ShareFramesThroughMemory:
+    view.drawMemoryFrame()
     return
 
   let frame = view.renderCtx.fig.takeSharedFrame()

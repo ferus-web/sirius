@@ -6,7 +6,12 @@ import std/posix
 const
   SupportsLinuxPrctls* = defined(linux)
   SupportsEpoll* = defined(linux)
-  SupportsPidfd* = defined(linux)
+  SupportsKqueue* = defined(freebsd)
+  SupportsFreeBSDProcctl* = defined(freebsd)
+  SupportsProcDesc* = defined(freebsd)
+    ## FreeBSD process descriptors (`pdfork(2)`), which stand in for Linux pidfds.
+  SupportsPidfd* = defined(linux) or SupportsProcDesc
+    ## Whether processes can be referred to by a file descriptor.
 
 proc prctl*(
   op: int32,
@@ -93,6 +98,14 @@ when SupportsEpoll:
   import std/epoll
   export epoll
 
+when SupportsKqueue:
+  import std/kqueue
+  export kqueue
+
+  proc newKqueue*(): int32 {.inline, sideEffect.} =
+    ## Creates a new kqueue (the `kqueue` name alone is ambiguous with the module).
+    kqueue.kqueue()
+
 {.push header: "<sys/resource.h>", importc.}
 let
   RLIMIT_NPROC*: int32
@@ -106,7 +119,10 @@ proc posix_memalign*(address: ptr pointer, alignment: int64, size: uint64): int3
 
 when SupportsPidfd:
   type Pidfd* = distinct int32
+    ## A file descriptor referring to a process: a pidfd on Linux, or a
+    ## process descriptor on FreeBSD.
 
+when defined(linux):
   {.push importc, header: "<sys/pidfd.h>".}
   proc pidfd_open*(pid: posix.Pid, flags: int32): Pidfd
   proc pidfd_send_signal*(
@@ -114,3 +130,75 @@ when SupportsPidfd:
   ): int32
 
   {.pop.}
+
+when SupportsProcDesc:
+  {.push importc, header: "<sys/procdesc.h>".}
+  proc pdfork*(fdp: ptr int32, flags: int32): posix.Pid
+  proc pdkill*(fd: int32, signum: int32): int32
+  {.pop.}
+
+when SupportsFreeBSDProcctl:
+  {.push header: "<sys/procctl.h>", importc.}
+  let
+    P_PID*: int32
+    PROC_PDEATHSIG_CTL*: int32
+    PROC_NO_NEW_PRIVS_CTL*: int32
+    PROC_NO_NEW_PRIVS_ENABLE*: int32
+    PROC_TRACE_CTL*: int32
+    PROC_TRACE_CTL_DISABLE*: int32
+
+  proc procctl*(
+    idtype: int32, id: posix.Id, cmd: int32, data: pointer
+  ): int32 {.sideEffect.}
+
+  {.pop.}
+
+when defined(freebsd):
+  proc pthread_set_name_np*(
+    thread: posix.Pthread, name: cstring
+  ) {.importc, header: "<pthread_np.h>", sideEffect.}
+
+  proc arc4random_buf*(
+    buf: pointer, nbytes: csize_t
+  ) {.importc, header: "<stdlib.h>", sideEffect.}
+
+  let MFD_CLOEXEC* {.importc, header: "<sys/mman.h>".}: uint32
+  proc memfd_create*(
+    name: cstring, flags: uint32
+  ): int32 {.importc, header: "<sys/mman.h>", sideEffect.}
+
+when SupportsPidfd:
+  proc forkWithPidfd*(pidfd: var Pidfd): posix.Pid {.sideEffect.} =
+    ## Forks the current process. In the parent, `pidfd` is set to a file
+    ## descriptor referring to the child, or -1 if one could not be created.
+    ##
+    ## **Note**: On FreeBSD, the child is killed once every copy of its
+    ## process descriptor is closed.
+    pidfd = Pidfd(-1)
+    when SupportsProcDesc:
+      var fd = -1'i32
+      result = pdfork(fd.addr, 0'i32)
+      if result > 0:
+        pidfd = Pidfd(fd)
+    else:
+      result = posix.fork()
+      if result > 0:
+        pidfd = pidfd_open(result, 0)
+
+  proc signalPidfd*(fd: Pidfd, sig: int32): int32 {.sideEffect.} =
+    ## Sends `sig` to the process that `fd` refers to.
+    when SupportsProcDesc:
+      pdkill(int32(fd), sig)
+    else:
+      pidfd_send_signal(fd, sig, nil, 0'u32)
+
+proc setParentDeathSignal*(sig: int32): bool {.sideEffect.} =
+  ## Asks the kernel to send `sig` to this process once its parent exits.
+  ## Returns `false` if that failed or is unsupported on this platform.
+  when SupportsLinuxPrctls:
+    prctl(PR_SET_PDEATHSIG, cast[uint64](sig)) == 0
+  elif SupportsFreeBSDProcctl:
+    var signal = sig
+    procctl(P_PID, 0, PROC_PDEATHSIG_CTL, signal.addr) == 0
+  else:
+    false

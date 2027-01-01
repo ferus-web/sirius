@@ -167,6 +167,7 @@ type
   GdkDmabufTextureBuilder* {.importc, incompleteStruct.} = object
   GdkDisplay* {.importc, incompleteStruct.} = object
   GdkClipboard* {.importc, incompleteStruct.} = object
+  GBytes* {.importc, incompleteStruct.} = object
 
   GtkPicture* {.importc, incompleteStruct.} = object
   GtkEventController* {.importc, incompleteStruct.} = object # distinct EGtkWidget
@@ -331,6 +332,22 @@ proc gdk_dmabuf_texture_builder_build*(
   destroy: proc(data: pointer) {.cdecl, raises: [].},
   data: pointer,
   error: ptr pointer,
+): ptr GdkTexture
+
+proc g_bytes_new_with_free_func*(
+  data: pointer, size: csize_t, freeFunc: GDestroyNotify, userData: pointer
+): ptr GBytes
+
+proc g_bytes_unref*(bytes: ptr GBytes)
+
+let
+  GDK_MEMORY_B8G8R8A8_PREMULTIPLIED*: int32
+  GDK_MEMORY_B8G8R8X8*: int32
+  GDK_MEMORY_R8G8B8A8_PREMULTIPLIED*: int32
+  GDK_MEMORY_R8G8B8X8*: int32
+
+proc gdk_memory_texture_new*(
+  width, height: int32, format: int32, bytes: ptr GBytes, stride: csize_t
 ): ptr GdkTexture
 
 proc gdk_display_get_clipboard*(display: ptr GdkDisplay): ptr GdkClipboard

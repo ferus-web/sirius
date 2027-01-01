@@ -9,7 +9,7 @@ import
   components/impure/nix
 import pkg/[chronicles, results, shakar]
 
-when defined(linux):
+when nix.SupportsPidfd:
   import std/posix
 
 logScope:
@@ -33,7 +33,7 @@ template reportBadMessage*(
 
   when nix.SupportsPidfd:
     if *process.id:
-      discard nix.pidfd_send_signal(&process.id, posix.SIGKILL, nil, 0'u32)
+      discard nix.signalPidfd(&process.id, posix.SIGKILL)
     else:
       warn "Cannot kill process, cannot find its associated PID. Wonderful."
 

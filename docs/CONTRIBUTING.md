@@ -48,6 +48,12 @@ Sirius, as of writing this, relies on the following packages you'll need to inst
 
 > **Note for Nix users**: You can use the `shell.nix` directly using `nix-shell` which'll handle these for you. A Nix flake would be appreciated. ;)
 
+> **Note for FreeBSD users**: These are available as packages:
+> ```sh
+> pkg install gmp simdutf boehm-gc-threaded curl harfbuzz fribidi vulkan-loader gtk4 libadwaita libX11 libxcb libXcursor libxkbcommon libXrender
+> ```
+> FreeBSD's GTK cannot import DMA-BUFs, so renderers read frames back from the GPU and share them as memory instead. This costs one frame copy.
+
 ## Building Sirius
 Now, run the following command to compile Sirius:
 ```sh

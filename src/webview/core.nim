@@ -129,7 +129,7 @@ proc handleZygoteIPCMessage(view: WebView, event: Event) =
     var found = false
     for tab in view.master.tabs:
       for procs in tab.processes:
-        when defined(linux):
+        when nix.SupportsPidfd:
           if procs.spawnId == params.identifier:
             found = true
             if procs.trig.fd < 0:

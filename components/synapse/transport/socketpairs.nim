@@ -72,7 +72,7 @@ proc blockForMessage*[O: SomeOrdinal](
   while cmsg != nil:
     if cmsg.cmsg_level == posix.SOL_SOCKET and cmsg.cmsg_type == posix.SCM_RIGHTS:
       let
-        payloadSize = cmsg.cmsg_len - posix.CMSG_LEN(0)
+        payloadSize = csize_t(cmsg.cmsg_len) - posix.CMSG_LEN(0)
         numFds = payloadSize div csize_t(sizeof(cint))
         fdList = cast[ptr UncheckedArray[int32]](posix.CMSG_DATA(cmsg))
 
@@ -120,13 +120,22 @@ proc send*(
     let cmsg = posix.CMSG_FIRSTHDR(msg.addr)
     cmsg.cmsg_level = SOL_SOCKET
     cmsg.cmsg_type = SCM_RIGHTS
-    cmsg.cmsg_len = CMSG_LEN(payloadSize)
+    cmsg.cmsg_len = typeof(cmsg.cmsg_len)(CMSG_LEN(payloadSize))
+      # `cmsg_len` is a `size_t` on Linux but a `socklen_t` on the BSDs
 
     let fds = cast[ptr UncheckedArray[int32]](CMSG_DATA(cmsg))
     for i, fd in sharedFds:
       fds[i] = fd
 
-  if posix.sendmsg(SocketHandle(fd), msg.addr, posix.MSG_NOSIGNAL) < 1:
+  let flags =
+    when defined(freebsd):
+      # FreeBSD only ends a SOCK_SEQPACKET record at MSG_EOR. Without it,
+      # back-to-back messages are read as one.
+      posix.MSG_NOSIGNAL or posix.MSG_EOR
+    else:
+      posix.MSG_NOSIGNAL
+
+  if posix.sendmsg(SocketHandle(fd), msg.addr, flags) < 1:
     return err(&"{posix.strerror(posix.errno)} (errno {posix.errno})")
 
   ok()

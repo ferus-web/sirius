@@ -13,6 +13,8 @@ import ./[renderer, types]
 
 when defined(linux):
   import components/sandbox/linux/[init]
+elif defined(freebsd):
+  import components/sandbox/freebsd/[init]
 
 logScope:
   topics = "webview/zygote"
@@ -32,7 +34,8 @@ proc spawnChildProcess(
 
   info "Spawning child process", kind = processKind, channel = fd
 
-  let pid = posix.fork()
+  var pidfd: nix.Pidfd
+  let pid = nix.forkWithPidfd(pidfd)
   if pid < 0:
     discard posix.close(cast[int32](fd))
     raise newException(
@@ -42,7 +45,7 @@ proc spawnChildProcess(
   elif pid == 0:
     discard posix.close(master)
       # The Renderer process mustn't be able to talk to the master using the Zygote's channel.
-    assert(nix.prctl(nix.PR_SET_PDEATHSIG, cast[uint64](posix.SIGKILL)) == 0)
+    assert(nix.setParentDeathSignal(posix.SIGKILL))
       # We want to die if our parent (the zygote) dies.
 
     case processKind
@@ -55,9 +58,13 @@ proc spawnChildProcess(
       posix.close(cast[int32](fd)) # We don't need the channel in the zygote anymore.
 
     # Let the master process associate the new PID with the spawned process.
-    client.processSpawned(
-      identifier = identifier, pidfd = FileDescriptor(nix.pidfd_open(pid, 0))
-    )
+    client.processSpawned(identifier = identifier, pidfd = FileDescriptor(pidfd))
+
+    when nix.SupportsProcDesc:
+      # The master now holds its own copy of the process descriptor. Close ours so
+      # that the renderer is killed once the master closes its copy.
+      if int32(pidfd) >= 0:
+        discard posix.close(int32(pidfd))
 
 proc main*(master: int32, params: WebViewOpts) {.noReturn.} =
   ## Entry point for the process. This has to be called once we've forked from the master
@@ -73,6 +80,11 @@ proc main*(master: int32, params: WebViewOpts) {.noReturn.} =
   when defined(linux):
     let sandboxInitRes = initSandboxLinuxImpl()
     assert(*sandboxInitRes, &"initSandboxLinuxImpl() failed: {sandboxInitRes.error()}")
+  elif defined(freebsd):
+    let sandboxInitRes = initSandboxFreeBSDImpl()
+    assert(
+      *sandboxInitRes, &"initSandboxFreeBSDImpl() failed: {sandboxInitRes.error()}"
+    )
 
   while client.running:
     let msgOpt = client.blockForMessage(ZygoteOp)
