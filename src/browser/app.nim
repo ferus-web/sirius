@@ -76,12 +76,92 @@ proc releaseTexture(data: pointer) {.cdecl, raises: [].} =
   discard posix.close(fds.release)
   deallocShared(fds)
 
+type MappedTexture = object
+  fds: ptr TextureFds
+  address: pointer
+  size: int
+
+proc releaseMappedTexture(data: pointer) {.cdecl, raises: [].} =
+  let mapped = cast[ptr MappedTexture](data)
+  discard posix.munmap(mapped.address, mapped.size)
+  releaseTexture(mapped.fds)
+  deallocShared(mapped)
+
+var dmabufImportUnavailable = defined(freebsd)
+  ## Set once GTK fails to import a dmabuf. Frames are then mapped and uploaded
+  ## from memory. FreeBSD's GTK has no dmabuf support, so its renderers send
+  ## anonymous memory instead.
+
+proc memoryFormatForFourcc(fourcc: uint32): Option[int32] =
+  ## Maps little-endian DRM fourccs onto GDK memory formats.
+  case fourcc
+  of 0x34325241'u32:
+    some(GDK_MEMORY_B8G8R8A8_PREMULTIPLIED)
+  # AR24, ARGB8888
+  of 0x34325258'u32:
+    some(GDK_MEMORY_B8G8R8X8)
+  # XR24, XRGB8888
+  of 0x34324241'u32:
+    some(GDK_MEMORY_R8G8B8A8_PREMULTIPLIED)
+  # AB24, ABGR8888
+  of 0x34324258'u32:
+    some(GDK_MEMORY_R8G8B8X8)
+  # XB24, XBGR8888
+  else:
+    none(int32)
+
+proc buildMappedTexture(view: WebView, fds: ptr TextureFds): ptr GdkTexture =
+  ## Maps a linear dmabuf and wraps it in a memory texture without copying it.
+  ## The mapping and descriptors are released along with the texture.
+  let format = memoryFormatForFourcc(view.bufferFourcc)
+  if !format or view.bufferModifier != 0'u64:
+    warn "Cannot map frame for this buffer layout",
+      fourcc = view.bufferFourcc, modifier = view.bufferModifier
+    return nil
+
+  let
+    offset = int(view.bufferOffset)
+    size = offset + int(view.bufferStride) * int(view.bufferSize.y)
+    address = posix.mmap(nil, size, PROT_READ, MAP_SHARED, fds.dma, 0)
+
+  if address == MAP_FAILED:
+    warn "Cannot map frame", error = $posix.strerror(posix.errno)
+    return nil
+
+  let mapped = cast[ptr MappedTexture](allocShared0(sizeof(MappedTexture)))
+  mapped[] = MappedTexture(fds: fds, address: address, size: size)
+
+  let bytes = g_bytes_new_with_free_func(
+    cast[pointer](cast[uint](address) + uint(offset)),
+    csize_t(size - offset),
+    releaseMappedTexture,
+    mapped,
+  )
+  result = gdk_memory_texture_new(
+    view.bufferSize.x, view.bufferSize.y, &format, bytes, csize_t(view.bufferStride)
+  )
+  g_bytes_unref(bytes)
+
 proc reconstructViewport(view: WebView, tab: BrowserTab) =
   if view.bufferFd < 0:
     return
 
   if view.bufferSize.x <= 0 or view.bufferSize.y <= 0:
     view.releaseGraphicsFrame()
+    return
+
+  let fds = cast[ptr TextureFds](allocShared0(sizeof(TextureFds)))
+  fds[] = TextureFds(dma: view.bufferFd, release: view.bufferReleaseFd)
+  view.bufferFd = -1
+  view.bufferReleaseFd = -1
+
+  if dmabufImportUnavailable:
+    let texture = view.buildMappedTexture(fds)
+    if texture != nil:
+      gtk_picture_set_paintable(tab.viewport, texture)
+      g_object_unref(texture)
+    else:
+      releaseTexture(fds)
     return
 
   let builder = gdk_dmabuf_texture_builder_new()
@@ -93,14 +173,10 @@ proc reconstructViewport(view: WebView, tab: BrowserTab) =
   gdk_dmabuf_texture_builder_set_fourcc(builder, view.bufferFourcc)
   gdk_dmabuf_texture_builder_set_modifier(builder, view.bufferModifier)
   gdk_dmabuf_texture_builder_set_n_planes(builder, 1)
-  gdk_dmabuf_texture_builder_set_fd(builder, 0, view.bufferFd)
+  gdk_dmabuf_texture_builder_set_fd(builder, 0, fds.dma)
   gdk_dmabuf_texture_builder_set_stride(builder, 0, view.bufferStride)
   gdk_dmabuf_texture_builder_set_offset(builder, 0, view.bufferOffset)
 
-  let fds = cast[ptr TextureFds](allocShared0(sizeof(TextureFds)))
-  fds[] = TextureFds(dma: view.bufferFd, release: view.bufferReleaseFd)
-  view.bufferFd = -1
-  view.bufferReleaseFd = -1
   var err: pointer
   let texture = gdk_dmabuf_texture_builder_build(builder, releaseTexture, fds, err.addr)
 
@@ -108,9 +184,18 @@ proc reconstructViewport(view: WebView, tab: BrowserTab) =
     gtk_picture_set_paintable(tab.viewport, texture)
     g_object_unref(texture)
   else:
-    releaseTexture(fds)
     if err != nil:
       g_error_free(err)
+
+    # Fall back to uploading the frame from memory, now and for later frames.
+    warn "Cannot import frame as a dmabuf, uploading frames from memory instead"
+    dmabufImportUnavailable = true
+    let mappedTexture = view.buildMappedTexture(fds)
+    if mappedTexture != nil:
+      gtk_picture_set_paintable(tab.viewport, mappedTexture)
+      g_object_unref(mappedTexture)
+    else:
+      releaseTexture(fds)
 
 proc onFrameTick(
     widget: ptr EGtkWidget, frameClock: ptr GdkFrameClock, userData: pointer
